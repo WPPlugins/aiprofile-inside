@@ -1,0 +1,41 @@
+/*
+ * AiProfile Inside: the "AiProfile" link in the footer (since 1.3.0).
+ *
+ * The AiProfile mark (cdot.svg on the AiProfile blue) in front of the link,
+ * in a footer menu (.aiprofile-footer-link on the menu item) and in the
+ * plugin's own line (.aiprofile-footer). The link keeps the theme's font,
+ * size and colour.
+ */
+
+.aiprofile-footer-link > a::before,
+.aiprofile-footer > a::before {
+	content: "";
+	display: inline-block;
+	width: 1.15em;
+	height: 1.15em;
+	margin-right: 0.4em;
+	vertical-align: -0.2em;
+	border-radius: 50%;
+	background: #2e5a8f url("cdot.svg") center / 62% 62% no-repeat;
+}
+
+/* The plugin's own line, when the theme has no footer menu. */
+.aiprofile-footer {
+	box-sizing: border-box;
+	max-width: 100%;
+	margin: 0;
+	padding: 1em 16px 1.25em;
+	font-size: 0.875em;
+	line-height: 1.4;
+	text-align: center;
+}
+
+.aiprofile-footer > a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.aiprofile-footer > a:hover,
+.aiprofile-footer > a:focus {
+	text-decoration: underline;
+}
