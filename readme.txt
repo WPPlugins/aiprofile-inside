@@ -4,7 +4,7 @@ Tags: faq, questions and answers, structured data, llms.txt, ai
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.4
+Stable tag: 1.3.5
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,7 +22,7 @@ An AiProfile account is needed: the plugin shows the profile you connect. You ca
 
 1. Install and activate the plugin. It opens Settings, AiProfile.
 2. The plugin looks up the AiProfile that has your site's address as its website and shows the name of your business and the number of questions. When several businesses share your site's address, you pick yours from a short list. When none has it, paste your AiProfile link (aiprofile.com/your-name, your profile URL, or your business id) and click Check.
-3. Click Connect. The plugin makes a page "Frequently asked questions" with your answers and puts a small link "AiProfile" to that page in your site's footer. A page that already holds the shortcode is reused instead.
+3. Click Connect. The plugin makes a page "Frequently asked questions" (in the language of your answers) with your answers and puts a small link "AiProfile" to that page in your site's footer. A page that already holds the shortcode is reused instead.
 
 = The link in your footer =
 
@@ -59,7 +59,7 @@ The settings screen checks your robots.txt for GPTBot, OAI-SearchBot, ChatGPT-Us
 * `titel="ja"` (or `title="yes"`): adds a heading "Frequently asked questions about ..." above the answers. Off by default, because the page's own title is the heading.
 * `jsonld="0"`: leaves out the FAQPage structured data, for example when your SEO plugin already adds it.
 
-The block uses plain headings, paragraphs and links, so your theme decides how it looks. Above the answers is a small badge: "Verified by" your business with the date of your latest change (once you claimed your profile), "Optimized for AI agents", and "Powered by AiProfile" when you switched that link on. It gets its look from a small stylesheet that the plugin loads only on pages with the answers. The `aiprofile-*` classes are there for custom CSS.
+The block uses plain headings, paragraphs and links, so your theme decides how it looks. Above the answers is a small badge: "Verified by" your business with the date of your latest change (once you claimed your profile), "Optimized for AI agents" with the ChatGPT, Google and Claude marks (each with its name as alt text; the images come with the plugin, nothing is loaded from elsewhere), and "Powered by AiProfile" when you switched that link on. It gets its look from a small stylesheet that the plugin loads only on pages with the answers. The `aiprofile-*` classes are there for custom CSS.
 
 If AiProfile cannot be reached, the page shows the last copy it had (kept for 7 days). If there is nothing to show, the block prints nothing visible.
 
@@ -67,7 +67,7 @@ If AiProfile cannot be reached, the page shows the last copy it had (kept for 7 
 
 This plugin connects to AiProfile (https://www.aiprofile.com), the service that hosts your profile. All requests go from your web server to AiProfile; none come from your visitors' browsers. No cookies are set and nothing about your visitors is sent, except a question a visitor chooses to send (see 4).
 
-1. **Your questions and answers** (always, once a profile is connected). To show your answers, the plugin fetches them from `https://www.aiprofile.com/api/v1/embed`, at most once every ten minutes per profile and language, when a page with the answers is viewed, once when you click Check, and twice a day in the background (WP-Cron) to see whether your answers changed. Sent: the profile key you connected, the language, and your site's address (in the User-Agent and Referer headers).
+1. **Your questions and answers** (always, once a profile is connected). To show your answers, the plugin fetches them from `https://www.aiprofile.com/api/v1/embed`, at most once every ten minutes per profile and language, when a page with the answers is viewed, once when you click Check, and twice a day in the background (WP-Cron) to see whether your answers changed. Sent: the profile key you connected, the language, your site's address (in the User-Agent and Referer headers), and whether "Link to your AiProfile" is switched on (since 1.3.5, so AiProfile can count the sites that link to their profile).
 2. **Your business details** (when "Business details for search engines" or "llms.txt" is on; the first is on by default). The plugin fetches them from `https://www.aiprofile.com/api/v1/embed/business`, at most once an hour. Sent: the same as in 1.
 3. **Update automatically** (only when you switch it on). The plugin registers your site once at `https://www.aiprofile.com/api/v1/embed/site`. Sent: the profile key, your site's address, the address of the plugin's ping route on your site, a random secret key the plugin makes, your site's language and the plugin version. AiProfile then sends a signed message to that route when you change an answer, and the plugin refreshes its copy. When you switch this (and the question form) off, or delete the plugin, the plugin asks AiProfile to forget the registration.
 4. **Questions from visitors** (only when you switch it on). Uses the registration of 3. When a visitor sends a question, the plugin sends it to `https://www.aiprofile.com/api/v1/embed/question` with the language and the address of the page. The visitor's email address is sent only when he fills it in and ticks the consent box. The visitor's IP address is not sent; the plugin keeps a hash of it on your site for ten minutes, to limit how many questions one visitor can send.
@@ -129,6 +129,12 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 
 == Changelog ==
 
+= 1.3.5 =
+* The badge above your answers shows the ChatGPT, Google and Claude marks instead of their names. The images come with the plugin; each has its name as alt text.
+* The answers page gets its title in the language of your answers ("Veelgestelde vragen" on a Dutch site), also when no language pack is installed. A page the plugin made with the English title on a site in another language gets the right title once after the update; its address stays the same, and a title you changed yourself is never touched.
+* After connecting, and once after this update, the plugin clears the sitemap caches of Yoast SEO and Rank Math and the cached sitemap of your page cache, so your answers page shows up in your sitemap.
+* The request for your answers also says whether "Link to your AiProfile" is on. It stays off until you switch it on.
+
 = 1.3.4 =
 * The switch for instant updates is now called "Update this site automatically" (on the settings screen: "Update automatically"). It works as before.
 
@@ -180,6 +186,9 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 * First version: shortcode that loads the answers with JavaScript.
 
 == Upgrade Notice ==
+
+= 1.3.5 =
+The AI marks in your badge, the answers page title in your own language, and your answers page in your sitemap.
 
 = 1.3.2 =
 Sentence case and calmer spacing for your questions, and your changes now also reach pages served from a page cache.

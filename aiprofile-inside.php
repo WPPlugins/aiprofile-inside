@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.3.4
+ * Version:           1.3.5
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -53,13 +53,21 @@
  * site's own address as its website (/api/v1/embed/find) and offers it with
  * the Connect button, or a short list when there are more; the paste field
  * stays for everything else (includes/admin.php, includes/admin-screen.php).
+ *
+ * Since 1.3.5: the badge shows the ChatGPT, Google and Claude marks (bundled
+ * in assets/, alt text with their names) instead of the three names; the
+ * answers page gets its title in the language of the answers, also on a site
+ * without a language pack; a new answers page, and every site once after the
+ * update, has the SEO plugins' sitemap caches cleared so the page shows up in
+ * the sitemap (includes/answers-page.php); and the content request says
+ * whether "Link to your AiProfile" is on.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.3.4' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.3.5' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */
@@ -200,6 +208,18 @@ function aiprofile_inside_lang( $attr, $key ) {
 }
 
 /**
+ * The language AiProfile served the answers in: the fragment's own lang
+ * attribute. AiProfile falls back to the profile's home language when it does
+ * not have the one asked for, so this can differ from the site's.
+ *
+ * @param string $html Fragment HTML.
+ * @return string Two or three lowercase letters, or ''.
+ */
+function aiprofile_inside_html_lang( $html ) {
+	return preg_match( '#<section class="aiprofile" lang="([a-z]{2,3})"#', (string) $html, $m ) ? $m[1] : '';
+}
+
+/**
  * The tags and attributes the fragment uses, and nothing else.
  *
  * @return array wp_kses allow-list.
@@ -292,6 +312,42 @@ function aiprofile_inside_stamp( $html ) {
 	return (string) preg_replace(
 		'#(<p class="aiprofile-verified"><small>)\x{2713}\s*#u',
 		'$1<span class="aiprofile-check" aria-hidden="true">&#10003;</span> ',
+		$html
+	);
+}
+
+/**
+ * The AI services in the stamp as their marks (since 1.3.5). AiProfile sends
+ * "Optimized for AI agents: ChatGPT, Google and Claude" as text (in the
+ * profile's language for the "and"); the plugin puts the three marks from its
+ * own assets/ in place of the names, each with its name as alt text, so a
+ * crawler still reads the names. Our own markup, added after sanitising; no
+ * image is loaded from AiProfile. An older plugin, or the script embed, keeps
+ * the text.
+ *
+ * @param string $html Sanitized fragment.
+ * @return string
+ */
+function aiprofile_inside_agents( $html ) {
+	$agents = array(
+		'chatgpt' => 'ChatGPT',
+		'google'  => 'Google',
+		'claude'  => 'Claude',
+	);
+	$marks  = '';
+	foreach ( $agents as $file => $name ) {
+		$marks .= sprintf(
+			'<img class="aiprofile-agent" src="%s" alt="%s" title="%s" width="16" height="16" decoding="async">',
+			esc_url( plugins_url( 'assets/agent-' . $file . '.png', AIPROFILE_INSIDE_FILE ) ),
+			esc_attr( $name ),
+			esc_attr( $name )
+		);
+	}
+	return (string) preg_replace_callback(
+		'#<p class="aiprofile-optimized"><small>Optimized for AI agents:.*?</small></p>#s',
+		function () use ( $marks ) {
+			return '<p class="aiprofile-optimized"><small>Optimized for AI agents:</small> <span class="aiprofile-agents">' . $marks . '</span></p>';
+		},
 		$html
 	);
 }
@@ -391,7 +447,20 @@ function aiprofile_inside_fetch( $key, $lang ) {
 		$url .= '&v=' . $bust;
 	}
 
-	$response = wp_safe_remote_get( $url, aiprofile_inside_http_args() );
+	// Since 1.3.5 the request also says whether the owner switched "Link to
+	// your AiProfile" on, so AiProfile can count the sites that link back.
+	$response = wp_safe_remote_get(
+		$url,
+		aiprofile_inside_http_args(
+			array(
+				'headers' => array(
+					'Accept'             => 'text/html',
+					'Referer'            => home_url( '/' ),
+					'X-AiProfile-Credit' => aiprofile_inside_option( 'credit' ) ? 'on' : 'off',
+				),
+			)
+		)
+	);
 
 	if ( is_wp_error( $response ) ) {
 		return array(
@@ -605,7 +674,7 @@ function aiprofile_inside_shortcode( $atts ) {
 	$with_title = aiprofile_inside_truthy( '' !== $atts['titel'] ? $atts['titel'] : $atts['title'] );
 	$html       = aiprofile_inside_headings( aiprofile_inside_kses( $data['html'] ), $with_title );
 	$html       = aiprofile_inside_credit( $html, (bool) aiprofile_inside_option( 'credit' ) );
-	$html       = aiprofile_inside_stamp( $html );
+	$html       = aiprofile_inside_agents( aiprofile_inside_stamp( $html ) );
 	$out        = '<div class="aiprofile-inside">' . $html;
 	aiprofile_inside_enqueue_style();
 
@@ -645,6 +714,7 @@ require_once __DIR__ . '/includes/robots.php';
 require_once __DIR__ . '/includes/form.php';
 require_once __DIR__ . '/includes/footer.php';
 require_once __DIR__ . '/includes/page-cache.php';
+require_once __DIR__ . '/includes/answers-page.php';
 
 // Only in the ZIP for direct installs, not in the WordPress.org build.
 if ( is_readable( __DIR__ . '/includes/languages.php' ) ) {

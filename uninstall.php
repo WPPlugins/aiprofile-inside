@@ -48,6 +48,8 @@ delete_option( 'aiprofile_inside_cache_keys' );
 delete_option( 'aiprofile_inside_last_fetch' );
 delete_option( 'aiprofile_inside_settings' );
 delete_option( 'aiprofile_inside_site' );
+// The version whose one-time steps ran (since 1.3.5).
+delete_option( 'aiprofile_inside_upgraded' );
 delete_transient( 'aiprofile_inside_seen_pings' );
 // The twice-daily check for new answers (since 1.3.2).
 wp_clear_scheduled_hook( 'aiprofile_inside_refresh' );

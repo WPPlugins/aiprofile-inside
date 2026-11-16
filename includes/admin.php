@@ -275,6 +275,10 @@ function aiprofile_inside_handle_connect() {
 
 	update_option( AIPROFILE_INSIDE_SETTINGS_OPTION, $settings, false );
 	delete_transient( aiprofile_inside_pending_key() );
+	if ( $page['id'] ) {
+		// A new page, or one that was not public before: into the sitemap search engines get.
+		aiprofile_inside_refresh_sitemaps();
+	}
 
 	// Show the new profile at once: drop the fresh copies of every profile
 	// (old and new, all languages; the last good copies stay) and the page cache.
@@ -417,20 +421,6 @@ function aiprofile_inside_unpin_shortcode( $m ) {
 }
 
 /**
- * The page title in the site's language (not the admin's own language).
- *
- * @return string
- */
-function aiprofile_inside_page_title() {
-	$switched = switch_to_locale( get_locale() );
-	$title    = __( 'Frequently asked questions', 'aiprofile-inside' );
-	if ( $switched ) {
-		restore_previous_locale();
-	}
-	return $title;
-}
-
-/**
  * The page that shows the answers: the one we made before, else a page that
  * already holds the shortcode (made by hand), else a new published page.
  *
@@ -469,7 +459,8 @@ function aiprofile_inside_ensure_page( $settings ) {
 			array(
 				'post_type'      => 'page',
 				'post_status'    => 'publish',
-				'post_title'     => aiprofile_inside_page_title(),
+				// In the language of the answers (includes/answers-page.php).
+				'post_title'     => aiprofile_inside_page_title( aiprofile_inside_answers_lang( isset( $settings['key'] ) ? $settings['key'] : '', true ) ),
 				'post_content'   => "<!-- wp:shortcode -->\n[aiprofile]\n<!-- /wp:shortcode -->",
 				'comment_status' => 'closed',
 				'ping_status'    => 'closed',
