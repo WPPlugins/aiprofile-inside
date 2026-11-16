@@ -226,3 +226,21 @@ div.aiprofile-inside details.aiprofile-qa p.aiprofile-sources {
 		border-top: 1px solid #e2e8f0;
 	}
 }
+
+/*
+ * The plugin's own page layout (since 1.3.6, templates/answers-page.php):
+ * only on a theme whose page template leaves out the page content. A
+ * readable column between the theme's header and footer; the theme keeps its
+ * fonts and colours.
+ */
+.aiprofile-inside-page {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 860px;
+	margin: 0 auto;
+	padding: 48px 20px 64px;
+}
+
+.aiprofile-inside-page .aiprofile-inside-page-title {
+	margin: 0 0 24px;
+}

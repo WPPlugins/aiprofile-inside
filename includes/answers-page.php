@@ -126,20 +126,34 @@ function aiprofile_inside_refresh_sitemaps() {
 }
 
 /**
- * The one-time steps after an update to 1.3.5, on the first request after
- * it: the page title in the language of the answers, and the sitemap caches.
- * Only for a site with a connected profile and a page this plugin made
+ * The one-time steps after an update, on the first request after it. Since
+ * 1.3.6: purge the answers page from the page caches. From 1.3.5 (for a site
+ * coming from an older version): the page title in the language of the
+ * answers, and the sitemap caches; only for a site with a connected profile
+ * and a page this plugin made
  * itself (not one the owner made and the plugin adopted). Reads only kept
  * copies, never asks AiProfile, so a visitor's request does not wait.
  */
 function aiprofile_inside_upgrade() {
-	if ( version_compare( (string) get_option( AIPROFILE_INSIDE_UPGRADED_OPTION, '0' ), '1.3.5', '>=' ) ) {
+	$done = (string) get_option( AIPROFILE_INSIDE_UPGRADED_OPTION, '0' );
+	if ( version_compare( $done, '1.3.6', '>=' ) ) {
 		return;
 	}
 	// First, so a slow or failing step below is not repeated on every request.
 	update_option( AIPROFILE_INSIDE_UPGRADED_OPTION, AIPROFILE_INSIDE_VERSION );
 
+	// 1.3.6: purge the answers page from the page caches once, so a copy made
+	// before the update (on a theme that left out the answers) does not hide
+	// the page from the layout check (includes/layout.php) until it expires.
 	$settings = aiprofile_inside_settings();
+	if ( ! empty( $settings['page_id'] ) && function_exists( 'aiprofile_inside_purge_page' ) ) {
+		aiprofile_inside_purge_page( (int) $settings['page_id'] );
+	}
+	if ( version_compare( $done, '1.3.5', '>=' ) ) {
+		return;
+	}
+
+	// 1.3.5: the page title in the language of the answers, and the sitemaps.
 	$page_id  = isset( $settings['page_id'] ) ? (int) $settings['page_id'] : 0;
 	if ( empty( $settings['key'] ) || ! $page_id || ! empty( $settings['adopted'] ) || 'publish' !== get_post_status( $page_id ) ) {
 		return;

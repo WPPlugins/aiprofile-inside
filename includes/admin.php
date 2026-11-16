@@ -324,6 +324,15 @@ function aiprofile_inside_handle_settings() {
 	$schema                 = isset( $_POST['aiprofile_schema'] ) ? sanitize_key( wp_unslash( $_POST['aiprofile_schema'] ) ) : 'faq';
 	$settings['schema']       = in_array( $schema, array( 'off', 'faq', 'site' ), true ) ? $schema : 'faq';
 	$settings['credit_asked'] = true;
+	// The page layout (since 1.3.6): only a change of the box counts, so a
+	// save leaves the plugin's own choice (auto) alone.
+	if ( isset( $_POST['aiprofile_layout_shown'] ) ) {
+		$shown  = ! empty( $_POST['aiprofile_layout_shown'] );
+		$wanted = ! empty( $_POST['aiprofile_layout'] );
+		if ( $wanted !== $shown ) {
+			$settings['layout'] = $wanted ? 'plugin' : 'theme';
+		}
+	}
 	update_option( AIPROFILE_INSIDE_SETTINGS_OPTION, $settings, false );
 
 	aiprofile_inside_sync_link();

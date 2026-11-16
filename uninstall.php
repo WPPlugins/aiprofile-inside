@@ -50,6 +50,9 @@ delete_option( 'aiprofile_inside_settings' );
 delete_option( 'aiprofile_inside_site' );
 // The version whose one-time steps ran (since 1.3.5).
 delete_option( 'aiprofile_inside_upgraded' );
+// What the page layout check saw, and its one-off purge (since 1.3.6).
+delete_option( 'aiprofile_inside_use_own_template' );
+wp_clear_scheduled_hook( 'aiprofile_inside_layout_purge' );
 delete_transient( 'aiprofile_inside_seen_pings' );
 // The twice-daily check for new answers (since 1.3.2).
 wp_clear_scheduled_hook( 'aiprofile_inside_refresh' );

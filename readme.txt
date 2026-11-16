@@ -4,7 +4,7 @@ Tags: faq, questions and answers, structured data, llms.txt, ai
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.5
+Stable tag: 1.3.6
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -45,6 +45,7 @@ Each one you switch on or off yourself, on the same screen.
 * **Link to your AiProfile** (off by default). A small "Powered by AiProfile" link, with the AiProfile mark, in the badge above your answers. It shows search engines and AI assistants that your site and your verified profile belong together.
 * **Business details for search engines** (on the answers page by default). schema.org LocalBusiness structured data with your business name, address, phone number, opening hours, website and profiles. Also possible on every page, or off. Left out automatically when Yoast SEO, Rank Math or All in One SEO already describes your business.
 * **llms.txt** (off by default). Serves /llms.txt with your business and a link to your answers page, for AI tools that read that file. Only when your site has no llms.txt file of its own.
+* **Page layout** (switched on by the plugin when needed). Some themes build their pages from fields of their own and leave out the page content, so the answers do not show. The plugin then shows your answers page in its own layout: your theme's header and footer, with the page title and your answers between them. It switches this on by itself when your answers did not show on two views of the page; you can switch it on or off yourself. Only your answers page uses it, and never on a block theme.
 
 = Can AI assistants read your site? =
 
@@ -115,6 +116,10 @@ The FAQPage data belongs to the answers; leave it out with `jsonld="0"` in the s
 
 When WordPress makes your robots.txt, click "Let them read my site". When it is a file on your server, ask your web host or developer to remove the "Disallow" lines for those crawlers. A firewall or CDN (for example a "block AI bots" setting) can also block crawlers; the plugin cannot see those.
 
+= My answers page shows my theme's placeholders and no answers. What now? =
+
+Your theme builds its pages from fields of its own and leaves out the page content. The plugin notices this on the first views of your answers page and then shows that page in its own layout, with your theme's header and footer. You can also switch it on at once: Settings, AiProfile, "Use the plugin's page layout for your answers page".
+
 = What is removed when I delete the plugin? =
 
 All cached answers, the plugin's settings and the "AiProfile" link in your footer, and AiProfile is asked to forget the registration of "Update automatically". The page with your answers stays; delete it yourself if you no longer want it.
@@ -128,6 +133,10 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 5. The AI access check warns when your robots.txt blocks AI crawlers.
 
 == Changelog ==
+
+= 1.3.6 =
+* Your answers now also show on themes that build their pages from fields of their own and leave out the page content. When the plugin sees that your theme did not show the answers on your answers page, it shows that page in its own layout: your theme's header and footer, with the page title and your answers between them. Only that page changes, never on a block theme, and not by itself when that page is your home page.
+* A new setting "Page layout" switches the plugin's layout on or off yourself. The settings screen says when the plugin switched it on.
 
 = 1.3.5 =
 * The badge above your answers shows the ChatGPT, Google and Claude marks instead of their names. The images come with the plugin; each has its name as alt text.

@@ -276,6 +276,7 @@ function aiprofile_inside_render_connected( $settings ) {
 					?>
 				</p>
 			<?php endif; ?>
+			<?php aiprofile_inside_render_layout_notice(); ?>
 		<?php else : ?>
 			<p><?php esc_html_e( 'The page could not be made. Try connecting again.', 'aiprofile-inside' ); ?></p>
 		<?php endif; ?>
@@ -474,9 +475,51 @@ function aiprofile_inside_render_settings() {
 				?>
 			</p>
 
+			<?php aiprofile_inside_render_layout_setting(); ?>
+
 			<?php submit_button( __( 'Save settings', 'aiprofile-inside' ) ); ?>
 		</form>
 	</div>
+	<?php
+}
+
+/**
+ * Since 1.3.6: the answers page in the plugin's own layout. A notice when the
+ * plugin switched it on by itself, and a warning when the owner switched it
+ * off while his theme does not show the answers.
+ */
+function aiprofile_inside_render_layout_notice() {
+	if ( ! aiprofile_inside_layout_possible() ) {
+		return;
+	}
+	$mode  = aiprofile_inside_layout_mode();
+	$state = aiprofile_inside_layout_state();
+	if ( 'auto' === $mode && ! empty( $state['active'] ) ) {
+		echo '<div class="notice notice-info inline"><p>' . esc_html__( 'Your theme did not show the answers on this page, so the plugin now shows them in its own page layout, between the header and footer of your theme. You can change this under Settings, Page layout.', 'aiprofile-inside' ) . '</p></div>';
+	} elseif ( 'plugin' !== $mode && isset( $state['misses'] ) && (int) $state['misses'] >= AIPROFILE_INSIDE_LAYOUT_MISSES ) {
+		// Switched off by the owner, or the answers page is the front page,
+		// where the plugin does not switch by itself.
+		echo '<div class="notice notice-warning inline"><p>' . esc_html__( 'Your theme does not show the answers on this page, so visitors and AI assistants do not see them. Switch on "Use the plugin\'s page layout" under Settings, Page layout.', 'aiprofile-inside' ) . '</p></div>';
+	}
+}
+
+/** Since 1.3.6: the switch for the plugin's own page layout, in the settings form. */
+function aiprofile_inside_render_layout_setting() {
+	$block = ! aiprofile_inside_layout_possible();
+	$on    = ! $block && aiprofile_inside_use_own_layout();
+	?>
+	<h3><?php esc_html_e( 'Page layout', 'aiprofile-inside' ); ?></h3>
+	<input type="hidden" name="aiprofile_layout_shown" value="<?php echo $on ? '1' : '0'; ?>">
+	<p><label><input type="checkbox" name="aiprofile_layout" value="1" <?php checked( $on ); ?> <?php disabled( $block ); ?>> <?php esc_html_e( 'Use the plugin\'s page layout for your answers page', 'aiprofile-inside' ); ?></label></p>
+	<p class="description">
+		<?php
+		if ( aiprofile_inside_layout_block_theme() ) {
+			esc_html_e( 'Your theme is a block theme: it shows the answers in its own page layout.', 'aiprofile-inside' );
+		} else {
+			esc_html_e( 'Some themes build their pages from fields of their own and leave out the page content, so the answers do not show. The plugin\'s layout shows the page title and the answers between the header and footer of your theme. The plugin switches it on by itself when it sees that your theme does not show the answers.', 'aiprofile-inside' );
+		}
+		?>
+	</p>
 	<?php
 }
 

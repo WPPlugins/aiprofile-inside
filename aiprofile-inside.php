@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.3.5
+ * Version:           1.3.6
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -61,13 +61,20 @@
  * update, has the SEO plugins' sitemap caches cleared so the page shows up in
  * the sitemap (includes/answers-page.php); and the content request says
  * whether "Link to your AiProfile" is on.
+ *
+ * Since 1.3.6: on a classic theme whose page template leaves out the page
+ * content (themes built from fields of their own), the answers page gets the
+ * plugin's own layout: the theme's header and footer with the title and the
+ * answers between them. The plugin switches it on by itself when the answers
+ * did not show on two views of the page, and the owner can switch it on or
+ * off on the settings screen (includes/layout.php, templates/).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.3.5' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.3.6' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */
@@ -112,7 +119,7 @@ function aiprofile_inside_settings() {
  * the content request, or that changes the site beyond the answers page, is
  * off until the owner switches it on.
  *
- * @param string $name instant, questions, schema, llms, credit or robots_fix.
+ * @param string $name instant, questions, schema, llms, credit, robots_fix or layout.
  * @return mixed
  */
 function aiprofile_inside_option( $name ) {
@@ -123,6 +130,7 @@ function aiprofile_inside_option( $name ) {
 		'llms'       => false, // Serve /llms.txt.
 		'credit'     => false, // The "Powered by AiProfile" link (wordpress.org guideline 10: opt-in).
 		'robots_fix' => false, // Let AI crawlers in through the virtual robots.txt.
+		'layout'     => 'auto', // The answers page's layout: auto, plugin or theme (includes/layout.php).
 	);
 	$s = aiprofile_inside_settings();
 	return array_key_exists( $name, $s ) ? $s[ $name ] : ( isset( $defaults[ $name ] ) ? $defaults[ $name ] : null );
@@ -639,6 +647,8 @@ function aiprofile_inside_get( $key, $lang ) {
  * @return string HTML.
  */
 function aiprofile_inside_shortcode( $atts ) {
+	// The answers page: the theme did show its content (includes/layout.php).
+	aiprofile_inside_layout_note_render();
 	$atts = shortcode_atts(
 		array(
 			'profiel' => '',
@@ -715,6 +725,7 @@ require_once __DIR__ . '/includes/form.php';
 require_once __DIR__ . '/includes/footer.php';
 require_once __DIR__ . '/includes/page-cache.php';
 require_once __DIR__ . '/includes/answers-page.php';
+require_once __DIR__ . '/includes/layout.php';
 
 // Only in the ZIP for direct installs, not in the WordPress.org build.
 if ( is_readable( __DIR__ . '/includes/languages.php' ) ) {
