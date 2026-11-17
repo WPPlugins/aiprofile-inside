@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.3.8
+ * Version:           1.3.9
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -78,13 +78,19 @@
  * (aiprofile_inside_inline_styles), so the block also looks right where
  * inside.css never loads: a headless front end that takes the page's HTML
  * from the REST API. inside.css keeps only what an inline style cannot do.
+ *
+ * Since 1.3.9: the content request for the connected profile also says where
+ * the answers page is (X-AiProfile-Page: its address, or "none" when it is not
+ * published), so the AiProfile profile can link to it. "Powered by AiProfile"
+ * and the footer link get a title ("Questions answered by the owner of ...,
+ * via AiProfile"); the kses list keeps a title on links.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.3.8' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.3.9' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */
@@ -238,7 +244,8 @@ function aiprofile_inside_html_lang( $html ) {
 }
 
 /**
- * The tags and attributes the fragment uses, and nothing else. No style
+ * The tags and attributes the fragment uses, and nothing else (since 1.3.9 a
+ * title on links, for the credit link's title). No style
  * attribute and no div, span or img from AiProfile: since AIP-695 the
  * fragment carries inline styles and data-URI marks for the script embed;
  * they all go here, and the plugin prints its own after sanitising.
@@ -263,6 +270,7 @@ function aiprofile_inside_allowed_html() {
 			'rel'    => true,
 			'target' => true,
 			'class'  => true,
+			'title'  => true,
 		),
 	);
 }
@@ -324,10 +332,16 @@ function aiprofile_inside_credit( $html, $show ) {
 			// Since 1.3.8 the C-dot is an image of its own (assets/cdot-disc.svg),
 			// no longer inside.css's ::before, so it shows without the stylesheet.
 			// A callback, so nothing in the image's URL reads as a backreference.
+			// Since 1.3.9 the link has a title: AiProfile sends one; a copy from
+			// before that gets the plugin's own.
 			return (string) preg_replace_callback(
 				'#<a ([^>]*)>#',
 				function ( $a ) use ( $cdot ) {
-					return '<a ' . $a[1] . ' style="' . aiprofile_inside_style( 'link' ) . '">' . $cdot;
+					$attrs = $a[1];
+					if ( false === strpos( $attrs, 'title="' ) ) {
+						$attrs .= ' title="' . esc_attr( aiprofile_inside_credit_title() ) . '"';
+					}
+					return '<a ' . $attrs . ' style="' . aiprofile_inside_style( 'link' ) . '">' . $cdot;
 				},
 				$p,
 				1
@@ -335,6 +349,22 @@ function aiprofile_inside_credit( $html, $show ) {
 		},
 		$html
 	);
+}
+
+/**
+ * The title of a link to AiProfile (since 1.3.9), on "Powered by AiProfile"
+ * and the footer link. Always English, like "Powered by AiProfile" itself,
+ * with the business name when the plugin knows it (the connected profile's
+ * name, kept in the settings).
+ *
+ * @return string Plain text; escape it for an attribute.
+ */
+function aiprofile_inside_credit_title() {
+	$settings = aiprofile_inside_settings();
+	$name     = isset( $settings['name'] ) ? trim( wp_strip_all_tags( (string) $settings['name'] ) ) : '';
+	return '' !== $name
+		? sprintf( 'Questions answered by the owner of %s, via AiProfile', $name )
+		: 'Questions answered by the owner, via AiProfile';
 }
 
 /**
@@ -531,6 +561,28 @@ function aiprofile_inside_truthy( $value ) {
 }
 
 /**
+ * The X-AiProfile-Page header (since 1.3.9): the address of the answers page
+ * when $key is the connected profile and its page is published, "none" when
+ * that page is not published (any more), and '' (no header) for any other
+ * profile, which the shortcode can also show.
+ *
+ * @param string $key Profile key of the request.
+ * @return string
+ */
+function aiprofile_inside_answers_page_header( $key ) {
+	$settings = aiprofile_inside_settings();
+	if ( empty( $settings['key'] ) || aiprofile_inside_normalize_key( (string) $settings['key'] ) !== $key ) {
+		return '';
+	}
+	$page_id = isset( $settings['page_id'] ) ? (int) $settings['page_id'] : 0;
+	if ( ! $page_id || 'publish' !== get_post_status( $page_id ) ) {
+		return 'none';
+	}
+	$url = esc_url_raw( (string) get_permalink( $page_id ), array( 'https', 'http' ) );
+	return '' !== $url ? $url : 'none';
+}
+
+/**
  * The arguments for every request to AiProfile: short timeout, our
  * User-Agent, and the site's address as Referer (as WordPress itself sends in
  * its own User-Agent), so AiProfile can count which sites show which profile.
@@ -584,15 +636,22 @@ function aiprofile_inside_fetch( $key, $lang ) {
 
 	// Since 1.3.5 the request also says whether the owner switched "Link to
 	// your AiProfile" on, so AiProfile can count the sites that link back.
+	$headers = array(
+		'Accept'             => 'text/html',
+		'Referer'            => home_url( '/' ),
+		'X-AiProfile-Credit' => aiprofile_inside_option( 'credit' ) ? 'on' : 'off',
+	);
+	// Since 1.3.9, for the connected profile only: where the answers page is,
+	// so the AiProfile profile can link to it ("none" when it is not published).
+	$page = aiprofile_inside_answers_page_header( $key );
+	if ( '' !== $page ) {
+		$headers['X-AiProfile-Page'] = $page;
+	}
 	$response = wp_safe_remote_get(
 		$url,
 		aiprofile_inside_http_args(
 			array(
-				'headers' => array(
-					'Accept'             => 'text/html',
-					'Referer'            => home_url( '/' ),
-					'X-AiProfile-Credit' => aiprofile_inside_option( 'credit' ) ? 'on' : 'off',
-				),
+				'headers' => $headers,
 			)
 		)
 	);

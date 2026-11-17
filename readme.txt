@@ -4,7 +4,7 @@ Tags: faq, questions and answers, structured data, llms.txt, ai
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.8
+Stable tag: 1.3.9
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -68,7 +68,7 @@ If AiProfile cannot be reached, the page shows the last copy it had (kept for 7 
 
 This plugin connects to AiProfile (https://www.aiprofile.com), the service that hosts your profile. All requests go from your web server to AiProfile; none come from your visitors' browsers. No cookies are set and nothing about your visitors is sent, except a question a visitor chooses to send (see 4).
 
-1. **Your questions and answers** (always, once a profile is connected). To show your answers, the plugin fetches them from `https://www.aiprofile.com/api/v1/embed`, at most once every ten minutes per profile and language, when a page with the answers is viewed, once when you click Check, and twice a day in the background (WP-Cron) to see whether your answers changed. Sent: the profile key you connected, the language, your site's address (in the User-Agent and Referer headers), and whether "Link to your AiProfile" is switched on (since 1.3.5, so AiProfile can count the sites that link to their profile).
+1. **Your questions and answers** (always, once a profile is connected). To show your answers, the plugin fetches them from `https://www.aiprofile.com/api/v1/embed`, at most once every ten minutes per profile and language, when a page with the answers is viewed, once when you click Check, and twice a day in the background (WP-Cron) to see whether your answers changed. Sent: the profile key you connected, the language, your site's address (in the User-Agent and Referer headers), whether "Link to your AiProfile" is switched on (since 1.3.5, so AiProfile can count the sites that link to their profile), and the address of your answers page (since 1.3.9, so your AiProfile can link to it; only for the profile you connected, and "none" when that page is not published).
 2. **Your business details** (when "Business details for search engines" or "llms.txt" is on; the first is on by default). The plugin fetches them from `https://www.aiprofile.com/api/v1/embed/business`, at most once an hour. Sent: the same as in 1.
 3. **Update automatically** (only when you switch it on). The plugin registers your site once at `https://www.aiprofile.com/api/v1/embed/site`. Sent: the profile key, your site's address, the address of the plugin's ping route on your site, a random secret key the plugin makes, your site's language and the plugin version. AiProfile then sends a signed message to that route when you change an answer, and the plugin refreshes its copy. When you switch this (and the question form) off, or delete the plugin, the plugin asks AiProfile to forget the registration.
 4. **Questions from visitors** (only when you switch it on). Uses the registration of 3. When a visitor sends a question, the plugin sends it to `https://www.aiprofile.com/api/v1/embed/question` with the language and the address of the page. The visitor's email address is sent only when he fills it in and ticks the consent box. The visitor's IP address is not sent; the plugin keeps a hash of it on your site for ten minutes, to limit how many questions one visitor can send.
@@ -134,6 +134,10 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 5. The AI access check warns when your robots.txt blocks AI crawlers.
 
 == Changelog ==
+
+= 1.3.9 =
+* Your AiProfile can link to your answers page: the request for your answers now also sends the address of that page, so your profile on aiprofile.com shows a link "Frequently asked questions on own site" next to your address and website.
+* "Powered by AiProfile" and the AiProfile link in your footer get a short description that shows when visitors hover over them: "Questions answered by the owner of" your business, "via AiProfile".
 
 = 1.3.8 =
 * The badge above your answers keeps its look on every site, also where the plugin's stylesheet does not load, such as a site that shows your WordPress pages through another front end. Its style now comes with the badge itself.
@@ -203,6 +207,9 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 * First version: shortcode that loads the answers with JavaScript.
 
 == Upgrade Notice ==
+
+= 1.3.9 =
+Your AiProfile links back to your answers page, and the AiProfile links get a short description.
 
 = 1.3.8 =
 The badge keeps its look on every site, and long questions wrap instead of running off the page.

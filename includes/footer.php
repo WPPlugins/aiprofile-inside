@@ -68,9 +68,47 @@ function aiprofile_inside_print_footer_line() {
 	if ( ! $page_id || 'publish' !== get_post_status( $page_id ) ) {
 		return;
 	}
-	echo '<p class="aiprofile-footer"><a class="' . esc_attr( AIPROFILE_INSIDE_FOOTER_CLASS ) . '" href="' . esc_url( get_permalink( $page_id ) ) . '">AiProfile</a></p>';
+	echo '<p class="aiprofile-footer"><a class="' . esc_attr( AIPROFILE_INSIDE_FOOTER_CLASS ) . '" href="' . esc_url( get_permalink( $page_id ) ) . '" title="' . esc_attr( aiprofile_inside_credit_title() ) . '">AiProfile</a></p>';
 }
 add_action( 'wp_footer', 'aiprofile_inside_print_footer_line' );
+
+/**
+ * Route 1 (since 1.3.9): our footer menu item gets the title "Questions
+ * answered by the owner of ..., via AiProfile" when it renders, also an item
+ * made by an older version. A title the owner gave the item himself stays.
+ *
+ * @param array   $atts The link's attributes.
+ * @param WP_Post $item Menu item.
+ * @return array
+ */
+function aiprofile_inside_footer_item_title( $atts, $item ) {
+	if ( is_object( $item ) && aiprofile_inside_is_footer_item( $item ) && empty( $atts['title'] ) ) {
+		$atts['title'] = aiprofile_inside_credit_title();
+	}
+	return $atts;
+}
+add_filter( 'nav_menu_link_attributes', 'aiprofile_inside_footer_item_title', 10, 2 );
+
+/**
+ * Route 2 (since 1.3.9): the same title on our navigation link in a block
+ * theme's footer, when it renders, unless the link has a title of its own.
+ *
+ * @param string $content The block's HTML.
+ * @param array  $block   Parsed block.
+ * @return string
+ */
+function aiprofile_inside_footer_block_title( $content, $block ) {
+	if ( ! aiprofile_inside_is_footer_block( $block ) || ! empty( $block['attrs']['title'] ) || ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+		return $content;
+	}
+	$tags = new WP_HTML_Tag_Processor( (string) $content );
+	if ( $tags->next_tag( 'a' ) && null === $tags->get_attribute( 'title' ) ) {
+		$tags->set_attribute( 'title', aiprofile_inside_credit_title() );
+		return $tags->get_updated_html();
+	}
+	return $content;
+}
+add_filter( 'render_block_core/navigation-link', 'aiprofile_inside_footer_block_title', 10, 2 );
 
 /**
  * The menu ids that a header location shows (any location that is not a
