@@ -6,7 +6,9 @@
  * own address as its website (aiprofile_inside_detect). One match shows
  * "Found: <business>" with Connect straight away, more matches a list to pick
  * from, none the paste field as before. Viewing the screen only caches that
- * answer; nothing is pending until the owner clicks Connect.
+ * answer; nothing is pending until the owner clicks Connect. Since 1.3.7
+ * "none" also offers "Make my AiProfile" (a link to the build on AiProfile)
+ * and "I made it, look again".
  *
  * One field: the owner's AiProfile link. "Check" asks AiProfile whether the
  * profile exists and shows its name; "Connect" then makes the page with the
@@ -149,9 +151,16 @@ add_action( 'admin_post_aiprofile_inside_check', 'aiprofile_inside_handle_check'
  * as "none" for two minutes, so the screen falls back to the paste field and
  * does not ask again on every load.
  *
+ * Since 1.3.7 "I made it, look again" asks fresh: past the cached answer,
+ * and past AiProfile's own short edge cache (a `fresh` parameter the API
+ * ignores), so a profile made a minute ago is found at once.
+ *
+ * @param bool $fresh  Ask AiProfile again instead of using the cached answer.
+ * @param bool $failed Set to true when AiProfile could not be asked (fresh only).
  * @return array List of { key, name, count, url }, at most five.
  */
-function aiprofile_inside_detect() {
+function aiprofile_inside_detect( $fresh = false, &$failed = null ) {
+	$failed = false;
 	$host   = (string) wp_parse_url( home_url(), PHP_URL_HOST );
 	$origin = aiprofile_inside_origin();
 	if ( '' === $host || '' === $origin ) {
@@ -159,7 +168,7 @@ function aiprofile_inside_detect() {
 	}
 	$lang      = aiprofile_inside_site_lang();
 	$cache_key = 'aiprofile_inside_detect_' . md5( $origin . '|' . $host . '|' . $lang );
-	$cached    = get_transient( $cache_key );
+	$cached    = $fresh ? false : get_transient( $cache_key );
 	if ( is_array( $cached ) ) {
 		return $cached;
 	}
@@ -167,6 +176,9 @@ function aiprofile_inside_detect() {
 	$matches  = array();
 	$ttl      = AIPROFILE_INSIDE_RETRY_TTL;
 	$url      = $origin . '/api/v1/embed/find?site=' . rawurlencode( $host ) . '&lang=' . rawurlencode( $lang );
+	if ( $fresh ) {
+		$url .= '&fresh=' . time();
+	}
 	$response = wp_safe_remote_get(
 		$url,
 		aiprofile_inside_http_args(
@@ -178,10 +190,12 @@ function aiprofile_inside_detect() {
 			)
 		)
 	);
+	$failed = true;
 	if ( ! is_wp_error( $response ) && 200 === (int) wp_remote_retrieve_response_code( $response ) ) {
 		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 		if ( is_array( $body ) && isset( $body['matches'] ) && is_array( $body['matches'] ) ) {
-			$ttl = 10 * MINUTE_IN_SECONDS;
+			$ttl    = 10 * MINUTE_IN_SECONDS;
+			$failed = false;
 			foreach ( array_slice( $body['matches'], 0, 5 ) as $match ) {
 				if ( ! is_array( $match ) ) {
 					continue;
@@ -218,6 +232,27 @@ function aiprofile_inside_detected_match( $key ) {
 	}
 	return null;
 }
+
+/**
+ * "I made it, look again" (since 1.3.7): after "Make my AiProfile" the owner
+ * comes back, and the screen asks AiProfile again instead of showing the
+ * cached "none" for up to ten minutes.
+ */
+function aiprofile_inside_handle_look_again() {
+	aiprofile_inside_require_admin();
+	check_admin_referer( 'aiprofile_inside_look_again' );
+	$failed  = false;
+	$matches = aiprofile_inside_detect( true, $failed );
+	$args    = array();
+	if ( $failed ) {
+		$args['msg'] = 'unreachable';
+	} elseif ( empty( $matches ) ) {
+		$args['msg'] = 'stillnone';
+	}
+	wp_safe_redirect( aiprofile_inside_admin_url( $args ) );
+	exit;
+}
+add_action( 'admin_post_aiprofile_inside_look_again', 'aiprofile_inside_handle_look_again' );
 
 /** "Use another link": forget the checked profile. */
 function aiprofile_inside_handle_cancel() {

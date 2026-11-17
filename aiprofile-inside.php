@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.3.6
+ * Version:           1.3.7
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -68,13 +68,17 @@
  * answers between them. The plugin switches it on by itself when the answers
  * did not show on two views of the page, and the owner can switch it on or
  * off on the settings screen (includes/layout.php, templates/).
+ *
+ * Since 1.3.7: when no profile has this site's address, the connect screen
+ * offers "Make my AiProfile" (the build on AiProfile, in a new tab, with the
+ * site's address) and "I made it, look again" above the paste field.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.3.6' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.3.7' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */

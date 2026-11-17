@@ -4,7 +4,7 @@ Tags: faq, questions and answers, structured data, llms.txt, ai
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.6
+Stable tag: 1.3.7
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -21,7 +21,7 @@ An AiProfile account is needed: the plugin shows the profile you connect. You ca
 = Setup in one minute =
 
 1. Install and activate the plugin. It opens Settings, AiProfile.
-2. The plugin looks up the AiProfile that has your site's address as its website and shows the name of your business and the number of questions. When several businesses share your site's address, you pick yours from a short list. When none has it, paste your AiProfile link (aiprofile.com/your-name, your profile URL, or your business id) and click Check.
+2. The plugin looks up the AiProfile that has your site's address as its website and shows the name of your business and the number of questions. When several businesses share your site's address, you pick yours from a short list. When none has it, "Make my AiProfile" makes one for free from your website on aiprofile.com (in a new tab, in about a minute); then click "I made it, look again". Already have one under another address? Paste your AiProfile link (aiprofile.com/your-name, your profile URL, or your business id) and click Check.
 3. Click Connect. The plugin makes a page "Frequently asked questions" (in the language of your answers) with your answers and puts a small link "AiProfile" to that page in your site's footer. A page that already holds the shortcode is reused instead.
 
 = The link in your footer =
@@ -73,7 +73,8 @@ This plugin connects to AiProfile (https://www.aiprofile.com), the service that 
 3. **Update automatically** (only when you switch it on). The plugin registers your site once at `https://www.aiprofile.com/api/v1/embed/site`. Sent: the profile key, your site's address, the address of the plugin's ping route on your site, a random secret key the plugin makes, your site's language and the plugin version. AiProfile then sends a signed message to that route when you change an answer, and the plugin refreshes its copy. When you switch this (and the question form) off, or delete the plugin, the plugin asks AiProfile to forget the registration.
 4. **Questions from visitors** (only when you switch it on). Uses the registration of 3. When a visitor sends a question, the plugin sends it to `https://www.aiprofile.com/api/v1/embed/question` with the language and the address of the page. The visitor's email address is sent only when he fills it in and ticks the consent box. The visitor's IP address is not sent; the plugin keeps a hash of it on your site for ten minutes, to limit how many questions one visitor can send.
 
-5. **Finding your profile** (on the settings screen, until a profile is connected). The plugin asks `https://www.aiprofile.com/api/v1/embed/find` which AiProfile has your site's address as its website, at most once every ten minutes. Sent: your site's address and language (and your site's address in the User-Agent and Referer headers, as in 1). AiProfile answers with the name of the business, the number of questions and the link to its profile, nothing else.
+5. **Finding your profile** (on the settings screen, until a profile is connected). The plugin asks `https://www.aiprofile.com/api/v1/embed/find` which AiProfile has your site's address as its website, at most once every ten minutes, and again when you click "I made it, look again". Sent: your site's address and language (and your site's address in the User-Agent and Referer headers, as in 1). AiProfile answers with the name of the business, the number of questions and the link to its profile, nothing else.
+6. **Making your profile** (only when you click "Make my AiProfile"). When no AiProfile has your site's address, the settings screen shows a button "Make my AiProfile". It is a link: your browser opens `https://www.aiprofile.com/build` in a new tab, with your site's address and `src=wp-plugin` in the link, and AiProfile makes a profile from the public pages of your website. The plugin itself sends nothing for this, and nothing happens until you click.
 
 * Terms of service: https://www.aiprofile.com/terms
 * Privacy policy: https://www.aiprofile.com/privacy
@@ -90,7 +91,7 @@ The address of the service can be changed with `define( 'AIPROFILE_INSIDE_ORIGIN
 
 = Do I need an AiProfile? =
 
-Yes. The plugin shows the questions and answers of the AiProfile you connect. You find yours, or make one, on https://www.aiprofile.com.
+Yes. The plugin shows the questions and answers of the AiProfile you connect. You find yours, or make one, on https://www.aiprofile.com. When the plugin finds no AiProfile for your site, "Make my AiProfile" on the settings screen makes one for free from your website.
 
 = Where do I change my answers? =
 
@@ -133,6 +134,9 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 5. The AI access check warns when your robots.txt blocks AI crawlers.
 
 == Changelog ==
+
+= 1.3.7 =
+* No AiProfile yet? When the plugin finds no AiProfile with your site's address, the settings screen offers "Make my AiProfile": it makes one for free from your website on aiprofile.com, in a new tab. Then "I made it, look again" finds it straight away. Pasting a link still works below it.
 
 = 1.3.6 =
 * Your answers now also show on themes that build their pages from fields of their own and leave out the page content. When the plugin sees that your theme did not show the answers on your answers page, it shows that page in its own layout: your theme's header and footer, with the page title and your answers between them. Only that page changes, never on a block theme, and not by itself when that page is your home page.
@@ -195,6 +199,9 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 * First version: shortcode that loads the answers with JavaScript.
 
 == Upgrade Notice ==
+
+= 1.3.7 =
+No AiProfile yet? Make one for free from your website, right from the settings screen.
 
 = 1.3.5 =
 The AI marks in your badge, the answers page title in your own language, and your answers page in your sitemap.

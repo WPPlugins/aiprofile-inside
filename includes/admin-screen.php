@@ -7,7 +7,9 @@
  * page, the one question about the AiProfile link, the settings and the AI
  * access check (connected). Since 1.3.3 the screen first looks for the
  * profile by the site's own address: one match goes straight to found, more
- * matches to a short list (choose), none to the field.
+ * matches to a short list (choose), none to the field. Since 1.3.7 "none"
+ * (or a failed lookup) puts "No AiProfile yet?" above the field, with a
+ * button to make one on AiProfile and a link to look again.
  *
  * @package aiprofile-inside
  */
@@ -39,6 +41,9 @@ function aiprofile_inside_render_message() {
 	if ( isset( $messages[ $msg ] ) ) {
 		echo '<div class="notice notice-error"><p>' . esc_html( $messages[ $msg ] ) . '</p></div>';
 	}
+	if ( 'stillnone' === $msg ) {
+		echo '<div class="notice notice-warning"><p>' . esc_html__( 'We did not find an AiProfile with the address of your site yet. When yours is ready, look again.', 'aiprofile-inside' ) . '</p></div>';
+	}
 	if ( $saved ) {
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved.', 'aiprofile-inside' ) . '</p></div>';
 	}
@@ -65,26 +70,102 @@ function aiprofile_inside_render_screen() {
 	} else {
 		// Not connected, nothing checked, and the owner did not ask for the
 		// paste field (?change=1): look for the profile by this site's address.
-		$matches = ( empty( $settings['key'] ) && ! $change ) ? aiprofile_inside_detect() : array();
+		$first   = empty( $settings['key'] ) && ! $change;
+		$matches = $first ? aiprofile_inside_detect() : array();
 		if ( 1 === count( $matches ) ) {
 			aiprofile_inside_render_found( $matches[0], true );
 		} elseif ( count( $matches ) > 1 ) {
 			aiprofile_inside_render_choose( $matches );
 		} else {
-			aiprofile_inside_render_form();
+			// None found (or the lookup failed): offer to make one first. Not
+			// on ?change=1, where the owner chose to paste another link.
+			$make = $first && aiprofile_inside_render_make();
+			aiprofile_inside_render_form( $make );
 		}
 	}
 	echo '</div>';
 }
 
-/** Step 1: the one field. */
-function aiprofile_inside_render_form() {
+/**
+ * Whether this site's address can be a business website: not a local or test
+ * address (localhost, an IP, .local, .test and the like, WordPress
+ * Playground), where a build has nothing public to read.
+ *
+ * @param string $host The site's host.
+ * @return bool
+ */
+function aiprofile_inside_public_host( $host ) {
+	$host = strtolower( $host );
+	if ( '' === $host || false === strpos( $host, '.' ) || filter_var( $host, FILTER_VALIDATE_IP ) || false !== strpos( $host, ':' ) ) {
+		return false;
+	}
+	if ( 'playground.wordpress.net' === $host ) {
+		return false;
+	}
+	return ! preg_match( '/\.(local|localhost|test|invalid|example|internal|lan|home\.arpa)$/', $host );
+}
+
+/**
+ * The link that makes an AiProfile from this site (since 1.3.7): the build on
+ * AiProfile with the site's own address, so it starts straight away. Empty
+ * when the origin or the address is not usable, or the site is a local one.
+ *
+ * @return string
+ */
+function aiprofile_inside_build_url() {
+	$origin = aiprofile_inside_origin();
+	$host   = aiprofile_inside_site_host();
+	if ( '' === $origin || ! aiprofile_inside_public_host( $host ) || in_array( wp_get_environment_type(), array( 'local', 'development' ), true ) ) {
+		return '';
+	}
+	return $origin . '/build?url=' . rawurlencode( $host ) . '&src=wp-plugin';
+}
+
+/**
+ * "No AiProfile yet?" (since 1.3.7), above the paste field when no profile
+ * has this site's address: a button that makes one on AiProfile (new tab),
+ * and a link that looks again once it is made.
+ *
+ * @return bool Whether the card was shown.
+ */
+function aiprofile_inside_render_make() {
+	$url = aiprofile_inside_build_url();
+	if ( '' === $url ) {
+		return false;
+	}
+	$again = wp_nonce_url( add_query_arg( 'action', 'aiprofile_inside_look_again', admin_url( 'admin-post.php' ) ), 'aiprofile_inside_look_again' );
+	?>
+	<div class="card" id="aiprofile-make" style="max-width:640px;border-left:4px solid #2E5A8F">
+		<h2><?php esc_html_e( 'No AiProfile yet?', 'aiprofile-inside' ); ?></h2>
+		<p><?php esc_html_e( 'Make one for free from your website. It takes about a minute.', 'aiprofile-inside' ); ?></p>
+		<p>
+			<a class="button button-primary button-large" href="<?php echo esc_url( $url ); ?>" target="_blank" rel="noopener noreferrer">
+				<?php esc_html_e( 'Make my AiProfile', 'aiprofile-inside' ); ?>
+				<span class="screen-reader-text"><?php esc_html_e( '(opens in a new tab)', 'aiprofile-inside' ); ?></span>
+			</a>
+		</p>
+		<p class="description"><a href="<?php echo esc_url( $again ); ?>"><?php esc_html_e( 'I made it, look again', 'aiprofile-inside' ); ?></a></p>
+	</div>
+	<?php
+	return true;
+}
+
+/**
+ * Step 1: the one field.
+ *
+ * @param bool $after_make Under "No AiProfile yet?": a small line instead of the bold label.
+ */
+function aiprofile_inside_render_form( $after_make = false ) {
 	?>
 	<div class="card" style="max-width:640px">
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="aiprofile_inside_check">
 			<?php wp_nonce_field( 'aiprofile_inside_check' ); ?>
-			<p><label for="aiprofile_link"><strong><?php esc_html_e( 'Paste your AiProfile link here', 'aiprofile-inside' ); ?></strong></label></p>
+			<?php if ( $after_make ) : ?>
+				<p><label for="aiprofile_link"><?php esc_html_e( 'Already have one? Paste your link here.', 'aiprofile-inside' ); ?></label></p>
+			<?php else : ?>
+				<p><label for="aiprofile_link"><strong><?php esc_html_e( 'Paste your AiProfile link here', 'aiprofile-inside' ); ?></strong></label></p>
+			<?php endif; ?>
 			<p><input type="text" class="large-text" id="aiprofile_link" name="aiprofile_link" placeholder="aiprofile.com/..." autocomplete="off" required></p>
 			<p class="description"><?php esc_html_e( 'Your short link (aiprofile.com/yourname), the link to your profile, or your business id.', 'aiprofile-inside' ); ?></p>
 			<?php submit_button( __( 'Check', 'aiprofile-inside' ), 'primary', 'submit', true ); ?>
