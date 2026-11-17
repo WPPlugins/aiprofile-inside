@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.3.7
+ * Version:           1.3.8
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -72,13 +72,19 @@
  * Since 1.3.7: when no profile has this site's address, the connect screen
  * offers "Make my AiProfile" (the build on AiProfile, in a new tab, with the
  * site's address) and "I made it, look again" above the paste field.
+ *
+ * Since 1.3.8: the stamp and the wrapping of long questions come as inline
+ * style attributes, printed by the plugin after sanitising
+ * (aiprofile_inside_inline_styles), so the block also looks right where
+ * inside.css never loads: a headless front end that takes the page's HTML
+ * from the REST API. inside.css keeps only what an inline style cannot do.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.3.7' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.3.8' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */
@@ -232,7 +238,10 @@ function aiprofile_inside_html_lang( $html ) {
 }
 
 /**
- * The tags and attributes the fragment uses, and nothing else.
+ * The tags and attributes the fragment uses, and nothing else. No style
+ * attribute and no div, span or img from AiProfile: since AIP-695 the
+ * fragment carries inline styles and data-URI marks for the script embed;
+ * they all go here, and the plugin prints its own after sanitising.
  *
  * @return array wp_kses allow-list.
  */
@@ -306,7 +315,23 @@ function aiprofile_inside_credit( $html, $show ) {
 	return (string) preg_replace_callback(
 		'#<p class="aiprofile-credit">.*?</p>#s',
 		function ( $m ) {
-			return str_replace( 'rel="nofollow noopener"', 'rel="noopener"', $m[0] );
+			$p    = str_replace( 'rel="nofollow noopener"', 'rel="noopener"', $m[0] );
+			$cdot = sprintf(
+				'<img class="aiprofile-cdot" src="%s" alt="" width="22" height="22" decoding="async" style="%s">',
+				esc_url( plugins_url( 'assets/cdot-disc.svg', AIPROFILE_INSIDE_FILE ) ),
+				aiprofile_inside_style( 'cdot' )
+			);
+			// Since 1.3.8 the C-dot is an image of its own (assets/cdot-disc.svg),
+			// no longer inside.css's ::before, so it shows without the stylesheet.
+			// A callback, so nothing in the image's URL reads as a backreference.
+			return (string) preg_replace_callback(
+				'#<a ([^>]*)>#',
+				function ( $a ) use ( $cdot ) {
+					return '<a ' . $a[1] . ' style="' . aiprofile_inside_style( 'link' ) . '">' . $cdot;
+				},
+				$p,
+				1
+			);
 		},
 		$html
 	);
@@ -323,7 +348,7 @@ function aiprofile_inside_credit( $html, $show ) {
 function aiprofile_inside_stamp( $html ) {
 	return (string) preg_replace(
 		'#(<p class="aiprofile-verified"><small>)\x{2713}\s*#u',
-		'$1<span class="aiprofile-check" aria-hidden="true">&#10003;</span> ',
+		'$1<span class="aiprofile-check" aria-hidden="true" style="' . aiprofile_inside_style( 'check' ) . '">&#10003;</span> ',
 		$html
 	);
 }
@@ -349,22 +374,120 @@ function aiprofile_inside_agents( $html ) {
 	$marks  = '';
 	foreach ( $agents as $file => $name ) {
 		$marks .= sprintf(
-			'<img class="aiprofile-agent" src="%s" alt="%s" title="%s" width="16" height="16" decoding="async">',
+			'<img class="aiprofile-agent" src="%s" alt="%s" title="%s" width="16" height="16" decoding="async" style="%s">',
 			esc_url( plugins_url( 'assets/agent-' . $file . '.png', AIPROFILE_INSIDE_FILE ) ),
 			esc_attr( $name ),
-			esc_attr( $name )
+			esc_attr( $name ),
+			aiprofile_inside_style( 'agent' )
 		);
 	}
 	return (string) preg_replace_callback(
 		'#<p class="aiprofile-optimized"><small>Optimized for AI agents:.*?</small></p>#s',
 		function () use ( $marks ) {
-			return '<p class="aiprofile-optimized"><small>Optimized for AI agents:</small> <span class="aiprofile-agents">' . $marks . '</span></p>';
+			return '<p class="aiprofile-optimized"><small>Optimized for AI agents:</small> <span class="aiprofile-agents" style="' . aiprofile_inside_style( 'agents' ) . '">' . $marks . '</span></p>';
 		},
 		$html
 	);
 }
 
-/** The block's small stylesheet: the stamp, sentence case and spacing (assets/inside.css). */
+/**
+ * The inline styles (since 1.3.8), one per element. The same strings as
+ * EMBED_STYLES in AiProfile's src/lib/embed/fragment.ts, which a test there
+ * keeps equal: the block looks the same from the plugin and from the script
+ * embed. Fixed strings of ours, never from the fragment.
+ *
+ * @return array Element name => CSS declarations.
+ */
+function aiprofile_inside_styles() {
+	return array(
+		'root'      => 'overflow-wrap:anywhere',
+		'question'  => 'overflow-wrap:anywhere;white-space:normal',
+		'answer'    => 'overflow-wrap:anywhere;white-space:normal',
+		'stamp'     => 'box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;column-gap:37px;row-gap:8px;width:fit-content;max-width:100%;margin:0 0 2em;padding:12px 18px;overflow:hidden;font-family:inherit;line-height:1.4;direction:ltr;text-align:left;text-transform:none;letter-spacing:normal;color:#18222f;background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 6px 18px rgba(24,34,47,.06)',
+		'text'      => 'flex:1 1 220px;min-width:0;max-width:max-content;margin:0;padding:0',
+		'verified'  => 'margin:0 0 4px;padding:0;max-width:none;font-size:15px;line-height:1.4;color:#18222f',
+		'check'     => 'margin-right:.15em;font-weight:700;color:#1f8a5b',
+		'optimized' => 'margin:0;padding:0;max-width:none;font-size:12px;font-weight:600;line-height:1.4;color:#556273',
+		'small'     => 'font-size:inherit',
+		'agents'    => 'display:inline-flex;align-items:center;gap:6px;margin-left:2px;vertical-align:middle',
+		'agent'     => 'display:inline-block;width:auto;height:16px;max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;vertical-align:middle',
+		'credit'    => 'flex:none;display:flex;align-items:center;align-self:stretch;margin:0 0 0 -19px;padding:0 0 0 18px;max-width:none;font-size:12px;line-height:1.4;white-space:nowrap;border-left:1px solid #e2e8f0',
+		'link'      => 'display:inline-flex;align-items:center;gap:8px;font-weight:600;color:#556273 !important;text-decoration:none;background:none;border:0;box-shadow:none',
+		'cdot'      => 'display:block;flex:none;width:22px;height:22px;max-width:none;margin:0;padding:0;border:0;border-radius:50%;box-shadow:none',
+	);
+}
+
+/**
+ * One inline style, escaped for an attribute.
+ *
+ * @param string $name Element name in aiprofile_inside_styles().
+ * @return string
+ */
+function aiprofile_inside_style( $name ) {
+	$styles = aiprofile_inside_styles();
+	return isset( $styles[ $name ] ) ? esc_attr( $styles[ $name ] ) : '';
+}
+
+/**
+ * The block's look as inline styles (since 1.3.8): the stamp is the designed
+ * card (text left, "Powered by AiProfile" right of a thin line, under it on a
+ * narrow screen) and long questions and answers wrap, with or without
+ * inside.css. A headless front end that shows the page's HTML from the REST
+ * API never loads the stylesheet; the inline styles travel with the HTML. Our
+ * own markup, added after sanitising and after aiprofile_inside_stamp(),
+ * aiprofile_inside_agents() and aiprofile_inside_credit(), whose patterns
+ * expect the bare tags.
+ *
+ * @param string $html Sanitized fragment with the plugin's own markup.
+ * @return string
+ */
+function aiprofile_inside_inline_styles( $html ) {
+	$html = (string) preg_replace_callback(
+		'#<section class="aiprofile-stamp">.*?</section>#s',
+		function ( $m ) {
+			// The text column: the Verified and Optimized lines in one div, so
+			// the credit sits right of both. Built here, never taken from the
+			// fragment (the kses list has no div), so it also holds for a cached
+			// copy from before AIP-695.
+			$stamp = (string) preg_replace_callback(
+				'#^(<section class="aiprofile-stamp">)((?:<p class="aiprofile-verified">.*?</p>)?\s*(?:<p class="aiprofile-optimized">.*?</p>)?)#s',
+				function ( $t ) {
+					return '' === trim( $t[2] ) ? $t[0] : $t[1] . '<div class="aiprofile-stamp-text">' . $t[2] . '</div>';
+				},
+				$m[0],
+				1
+			);
+			return strtr(
+				$stamp,
+				array(
+					'<section class="aiprofile-stamp">'  => '<section class="aiprofile-stamp" style="' . aiprofile_inside_style( 'stamp' ) . '">',
+					'<div class="aiprofile-stamp-text">' => '<div class="aiprofile-stamp-text" style="' . aiprofile_inside_style( 'text' ) . '">',
+					'<p class="aiprofile-verified">'     => '<p class="aiprofile-verified" style="' . aiprofile_inside_style( 'verified' ) . '">',
+					'<p class="aiprofile-optimized">'    => '<p class="aiprofile-optimized" style="' . aiprofile_inside_style( 'optimized' ) . '">',
+					'<p class="aiprofile-credit">'       => '<p class="aiprofile-credit" style="' . aiprofile_inside_style( 'credit' ) . '">',
+					'<small>'                            => '<small style="' . aiprofile_inside_style( 'small' ) . '">',
+				)
+			);
+		},
+		$html,
+		1
+	);
+	$html = (string) preg_replace(
+		'#<section class="aiprofile"((?: lang="[a-z]{2,3}")?(?: data-aiprofile-version="\d+")?)>#',
+		'<section class="aiprofile"$1 style="' . aiprofile_inside_style( 'root' ) . '">',
+		$html,
+		1
+	);
+	return strtr(
+		$html,
+		array(
+			'<summary class="aiprofile-question">' => '<summary class="aiprofile-question" style="' . aiprofile_inside_style( 'question' ) . '">',
+			'<p class="aiprofile-answer">'         => '<p class="aiprofile-answer" style="' . aiprofile_inside_style( 'answer' ) . '">',
+		)
+	);
+}
+
+/** The block's small stylesheet: sentence case, spacing and the credit's hover (assets/inside.css). */
 function aiprofile_inside_enqueue_style() {
 	wp_enqueue_style( 'aiprofile-inside', plugins_url( 'assets/inside.css', AIPROFILE_INSIDE_FILE ), array(), AIPROFILE_INSIDE_VERSION );
 }
@@ -688,7 +811,7 @@ function aiprofile_inside_shortcode( $atts ) {
 	$with_title = aiprofile_inside_truthy( '' !== $atts['titel'] ? $atts['titel'] : $atts['title'] );
 	$html       = aiprofile_inside_headings( aiprofile_inside_kses( $data['html'] ), $with_title );
 	$html       = aiprofile_inside_credit( $html, (bool) aiprofile_inside_option( 'credit' ) );
-	$html       = aiprofile_inside_agents( aiprofile_inside_stamp( $html ) );
+	$html       = aiprofile_inside_inline_styles( aiprofile_inside_agents( aiprofile_inside_stamp( $html ) ) );
 	$out        = '<div class="aiprofile-inside">' . $html;
 	aiprofile_inside_enqueue_style();
 

@@ -4,7 +4,7 @@ Tags: faq, questions and answers, structured data, llms.txt, ai
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.7
+Stable tag: 1.3.8
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -135,6 +135,10 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 
 == Changelog ==
 
+= 1.3.8 =
+* The badge above your answers keeps its look on every site, also where the plugin's stylesheet does not load, such as a site that shows your WordPress pages through another front end. Its style now comes with the badge itself.
+* Long questions and answers always wrap to the next line instead of running off the edge of the page.
+
 = 1.3.7 =
 * No AiProfile yet? When the plugin finds no AiProfile with your site's address, the settings screen offers "Make my AiProfile": it makes one for free from your website on aiprofile.com, in a new tab. Then "I made it, look again" finds it straight away. Pasting a link still works below it.
 
@@ -199,6 +203,9 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 * First version: shortcode that loads the answers with JavaScript.
 
 == Upgrade Notice ==
+
+= 1.3.8 =
+The badge keeps its look on every site, and long questions wrap instead of running off the page.
 
 = 1.3.7 =
 No AiProfile yet? Make one for free from your website, right from the settings screen.
