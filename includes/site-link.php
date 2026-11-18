@@ -3,7 +3,8 @@
  * AiProfile Inside: the link between this site and AiProfile, for "show my
  * changes at once" and the question form (since 1.2.0).
  *
- * Only when the owner switches one of the two on, the plugin makes a random
+ * Only when the owner switches one of the two on (since 1.4.0 also the visit
+ * reports, which carry the secret), the plugin makes a random
  * secret and registers once with AiProfile: the site's address, the address of
  * the ping route below, the secret, the site's language and the plugin
  * version. AiProfile keeps only a hash of the secret.
@@ -73,9 +74,13 @@ function aiprofile_inside_bust() {
 	return isset( $s['bust'] ) ? absint( $s['bust'] ) : 0;
 }
 
-/** Does the site need the link: instant updates or the question form on? */
+/**
+ * Does the site need the link: instant updates, the question form or (since
+ * 1.4.0) the visit reports on? The reports carry the secret, so only this
+ * site can send them (includes/visits.php).
+ */
 function aiprofile_inside_wants_link() {
-	return (bool) aiprofile_inside_option( 'instant' ) || (bool) aiprofile_inside_option( 'questions' );
+	return (bool) aiprofile_inside_option( 'instant' ) || (bool) aiprofile_inside_option( 'questions' ) || (bool) aiprofile_inside_option( 'visits' );
 }
 
 /** Is the link confirmed by AiProfile's hello ping? */

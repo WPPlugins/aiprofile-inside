@@ -15,6 +15,13 @@
  * title in that language. Its address (slug) stays as it is, so no link
  * breaks; a title the owner changed is never touched.
  *
+ * Since 1.4.0 the page is titled "AiProfile of" the business ("AiProfile
+ * van ..." on a Dutch site), from aiprofile_inside_answers_page_title(); the
+ * old titles stay for a profile whose name the plugin does not know. Once
+ * after the update, a page the plugin made whose title is still one the
+ * plugin gave it gets the new title (aiprofile_inside_upgrade_title_140());
+ * the slug never changes.
+ *
  * Sitemap. The page is a normal published page, so WordPress's own sitemap
  * and the SEO plugins list it. Yoast SEO and Rank Math keep a cached copy of
  * their sitemaps, and a page cache may hold the sitemap's XML too, so a new
@@ -76,6 +83,145 @@ function aiprofile_inside_page_title( $lang = '' ) {
 }
 
 /**
+ * The page title since 1.4.0, per language: "AiProfile of" the business.
+ * Plain formats; %s is the business name.
+ *
+ * @return array Language code to sprintf format.
+ */
+function aiprofile_inside_answers_page_titles() {
+	return array(
+		'nl' => 'AiProfile van %s',
+		'en' => 'AiProfile of %s',
+		'de' => 'AiProfile von %s',
+		'fr' => 'AiProfile de %s',
+		'es' => 'AiProfile de %s',
+		'it' => 'AiProfile di %s',
+	);
+}
+
+/**
+ * The title for the answers page (since 1.4.0): "AiProfile of <name>" in the
+ * language of the answers, from the list above, else the plugin's translation
+ * in the site's language. Without a name, the title of 1.3.x.
+ *
+ * @param string $lang Two or three letters; '' for the site's language.
+ * @param string $name The business name.
+ * @return string
+ */
+function aiprofile_inside_answers_page_title( $lang, $name ) {
+	$name = trim( wp_strip_all_tags( (string) $name ) );
+	if ( '' === $name ) {
+		return aiprofile_inside_page_title( $lang );
+	}
+	$lang    = '' !== (string) $lang ? strtolower( (string) $lang ) : aiprofile_inside_lang( '', '' );
+	$formats = aiprofile_inside_answers_page_titles();
+	if ( isset( $formats[ $lang ] ) ) {
+		return sprintf( $formats[ $lang ], $name );
+	}
+	$switched = switch_to_locale( get_locale() );
+	/* translators: %s: business name */
+	$format = __( 'AiProfile of %s', 'aiprofile-inside' );
+	if ( $switched ) {
+		restore_previous_locale();
+	}
+	return sprintf( $format, $name );
+}
+
+/**
+ * Every title the plugin gave the answers page before 1.4.0, with the
+ * language it is in: the titles per language of 1.3.5, and the plugin's
+ * translation of "Frequently asked questions" in the site's language (up to
+ * 1.3.4, and 1.3.5+ for a language without its own title), which is in the
+ * site's language.
+ *
+ * @return array Title to language code.
+ */
+function aiprofile_inside_old_page_titles() {
+	$titles   = array_flip( aiprofile_inside_page_titles() );
+	$switched = switch_to_locale( get_locale() );
+	$local    = __( 'Frequently asked questions', 'aiprofile-inside' );
+	if ( $switched ) {
+		restore_previous_locale();
+	}
+	if ( ! isset( $titles[ $local ] ) ) {
+		$titles[ $local ] = aiprofile_inside_lang( '', '' );
+	}
+	return $titles;
+}
+
+/** Option that says whether the 1.4.0 title step is still to do: pending, done, or the time of the next try. */
+define( 'AIPROFILE_INSIDE_TITLE_STEP_OPTION', 'aiprofile_inside_title_140' );
+
+/**
+ * 1.4.0, once after the update: the answers page gets the title "AiProfile of
+ * <name>". Only a page this plugin made itself (its stored page id, not one
+ * the owner made and the plugin adopted), and only while its title is still
+ * exactly one the plugin gave it: a title the owner changed is never touched.
+ * The language is the old title's own ("Veelgestelde vragen" is Dutch), never
+ * a guess from a cached copy that may be gone. The slug stays as it is.
+ *
+ * @param array $settings Current settings.
+ * @return string 'done' (renamed, or nothing to do) or 'retry' (our page with
+ *                our title, but the business name is not known yet).
+ */
+function aiprofile_inside_upgrade_title_140( $settings ) {
+	$page_id = isset( $settings['page_id'] ) ? (int) $settings['page_id'] : 0;
+	if ( empty( $settings['key'] ) || ! $page_id || ! empty( $settings['adopted'] ) ) {
+		// Not connected, or not our page: a later Connect makes a page with the new title.
+		return 'done';
+	}
+	$status = get_post_status( $page_id );
+	if ( ! $status || 'trash' === $status || 'page' !== get_post_type( $page_id ) ) {
+		return 'done';
+	}
+	$current = (string) get_post_field( 'post_title', $page_id, 'raw' );
+	$old     = aiprofile_inside_old_page_titles();
+	if ( ! isset( $old[ $current ] ) ) {
+		return 'done';
+	}
+	$name = isset( $settings['name'] ) ? trim( wp_strip_all_tags( (string) $settings['name'] ) ) : '';
+	if ( '' === $name ) {
+		return 'retry';
+	}
+	// "Frequently asked questions" is also what a site in any other language
+	// got when its answers' language was not known; the language kept since
+	// Connect (settings answers_lang) says better, when there is one.
+	$lang = AIPROFILE_INSIDE_DEFAULT_TITLE === $current && ! empty( $settings['answers_lang'] ) ? (string) $settings['answers_lang'] : $old[ $current ];
+	$title = aiprofile_inside_answers_page_title( $lang, $name );
+	if ( $title !== $current ) {
+		aiprofile_inside_set_page_title( $page_id, $title );
+		if ( function_exists( 'aiprofile_inside_purge_page' ) ) {
+			aiprofile_inside_purge_page( $page_id );
+		}
+	}
+	return 'done';
+}
+
+/**
+ * Change only a page's title. The content goes back as it is stored, so kses
+ * on a visitor's request cannot strip anything of the owner's. The slug
+ * (post_name) is not passed, so it stays.
+ *
+ * @param int    $page_id The page.
+ * @param string $title   The new title.
+ */
+function aiprofile_inside_set_page_title( $page_id, $title ) {
+	$had_kses = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+	kses_remove_filters();
+	wp_update_post(
+		wp_slash(
+			array(
+				'ID'         => (int) $page_id,
+				'post_title' => (string) $title,
+			)
+		)
+	);
+	if ( $had_kses ) {
+		kses_init_filters();
+	}
+}
+
+/**
  * The language the answers on the page are in: the language AiProfile served
  * the connected profile in, else the site's language.
  *
@@ -126,55 +272,66 @@ function aiprofile_inside_refresh_sitemaps() {
 }
 
 /**
- * The one-time steps after an update, on the first request after it. Since
- * 1.3.6: purge the answers page from the page caches. From 1.3.5 (for a site
- * coming from an older version): the page title in the language of the
- * answers, and the sitemap caches; only for a site with a connected profile
- * and a page this plugin made
- * itself (not one the owner made and the plugin adopted). Reads only kept
- * copies, never asks AiProfile, so a visitor's request does not wait.
+ * The one-time steps after an update, on the first request after it. Each
+ * step runs once, for a site coming from a version before it:
+ * - 1.3.5: the page title in the language of the answers, and the sitemap
+ *   caches;
+ * - 1.3.6: purge the answers page from the page caches;
+ * - 1.4.0: the title "AiProfile of <name>" (aiprofile_inside_upgrade_title_140()),
+ *   tracked in an option of its own so it can wait for the business name.
+ * The title steps only touch a page this plugin made itself (not one the
+ * owner made and the plugin adopted) whose title the owner never changed.
+ * Reads only kept copies, never asks AiProfile, so a visitor's request does
+ * not wait.
  */
 function aiprofile_inside_upgrade() {
 	$done = (string) get_option( AIPROFILE_INSIDE_UPGRADED_OPTION, '0' );
-	if ( version_compare( $done, '1.3.6', '>=' ) ) {
+	if ( version_compare( $done, '1.4.0', '<' ) ) {
+		// First, so a slow or failing step below is not repeated on every request.
+		update_option( AIPROFILE_INSIDE_UPGRADED_OPTION, AIPROFILE_INSIDE_VERSION );
+
+		$settings = aiprofile_inside_settings();
+		if ( version_compare( $done, '1.3.5', '<' ) ) {
+			aiprofile_inside_upgrade_135( $settings );
+		}
+		// 1.3.6: purge the answers page from the page caches once, so a copy made
+		// before the update (on a theme that left out the answers) does not hide
+		// the page from the layout check (includes/layout.php) until it expires.
+		if ( version_compare( $done, '1.3.6', '<' ) && ! empty( $settings['page_id'] ) && function_exists( 'aiprofile_inside_purge_page' ) ) {
+			aiprofile_inside_purge_page( (int) $settings['page_id'] );
+		}
+		update_option( AIPROFILE_INSIDE_TITLE_STEP_OPTION, 'pending', true );
+	}
+	// 1.4.0: "AiProfile of <name>", after the 1.3.5 step, which may just have
+	// given the page its title in the language of the answers. Marked done
+	// only when it is: a page whose name is not known yet is tried again, at
+	// most once a day (the option then holds the time of the next try).
+	$step = (string) get_option( AIPROFILE_INSIDE_TITLE_STEP_OPTION, 'done' );
+	if ( 'done' === $step || ( is_numeric( $step ) && time() < (int) $step ) ) {
 		return;
 	}
-	// First, so a slow or failing step below is not repeated on every request.
-	update_option( AIPROFILE_INSIDE_UPGRADED_OPTION, AIPROFILE_INSIDE_VERSION );
-
-	// 1.3.6: purge the answers page from the page caches once, so a copy made
-	// before the update (on a theme that left out the answers) does not hide
-	// the page from the layout check (includes/layout.php) until it expires.
-	$settings = aiprofile_inside_settings();
-	if ( ! empty( $settings['page_id'] ) && function_exists( 'aiprofile_inside_purge_page' ) ) {
-		aiprofile_inside_purge_page( (int) $settings['page_id'] );
+	if ( 'done' === aiprofile_inside_upgrade_title_140( aiprofile_inside_settings() ) ) {
+		update_option( AIPROFILE_INSIDE_TITLE_STEP_OPTION, 'done', true );
+	} else {
+		update_option( AIPROFILE_INSIDE_TITLE_STEP_OPTION, (string) ( time() + DAY_IN_SECONDS ), true );
 	}
-	if ( version_compare( $done, '1.3.5', '>=' ) ) {
-		return;
-	}
+}
 
-	// 1.3.5: the page title in the language of the answers, and the sitemaps.
-	$page_id  = isset( $settings['page_id'] ) ? (int) $settings['page_id'] : 0;
+/**
+ * 1.3.5: the page title in the language of the answers, and the sitemaps.
+ * Only for a site with a connected profile and a published page this plugin
+ * made itself that still has the English default title.
+ *
+ * @param array $settings Current settings.
+ */
+function aiprofile_inside_upgrade_135( $settings ) {
+	$page_id = isset( $settings['page_id'] ) ? (int) $settings['page_id'] : 0;
 	if ( empty( $settings['key'] ) || ! $page_id || ! empty( $settings['adopted'] ) || 'publish' !== get_post_status( $page_id ) ) {
 		return;
 	}
 	$title = aiprofile_inside_page_title( aiprofile_inside_answers_lang( $settings['key'] ) );
 	if ( AIPROFILE_INSIDE_DEFAULT_TITLE === get_post_field( 'post_title', $page_id, 'raw' ) && AIPROFILE_INSIDE_DEFAULT_TITLE !== $title ) {
-		// Only the title changes; the content goes back as it is stored, so
-		// kses on a visitor's request cannot strip anything of the owner's.
-		$had_kses = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
-		kses_remove_filters();
-		wp_update_post(
-			wp_slash(
-				array(
-					'ID'         => $page_id,
-					'post_title' => $title,
-				)
-			)
-		);
-		if ( $had_kses ) {
-			kses_init_filters();
-		}
+		aiprofile_inside_set_page_title( $page_id, $title );
 	}
 	aiprofile_inside_refresh_sitemaps();
 }

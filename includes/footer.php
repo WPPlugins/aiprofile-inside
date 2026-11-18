@@ -18,6 +18,15 @@
  * in the settings (`footer`), shown on the settings screen, and undone by
  * "Remove the link from my footer" and by deleting the plugin.
  *
+ * Since 1.4.0 the link shows our logo as an image (assets/logo.svg: the C-dot
+ * and the wordmark on a white pill, bundled, 20 px high), on all three
+ * routes, with "Questions and answers about <name>" in the language of the
+ * answers as its alt text, so that is the link's name for search engines and
+ * screen readers. The stored label stays the text "AiProfile": the image is
+ * swapped in when the link is printed (nav_menu_item_title and
+ * render_block_core/navigation-link), so with the plugin deactivated the menu
+ * shows the plain text. A label the owner changed stays text.
+ *
  * @package aiprofile-inside
  */
 
@@ -48,6 +57,90 @@ function aiprofile_inside_footer_active() {
 	return isset( $footer['status'] ) && in_array( $footer['status'], array( 'added', 'fallback' ), true );
 }
 
+/** The label the plugin gives its menu item and navigation link. */
+define( 'AIPROFILE_INSIDE_FOOTER_LABEL', 'AiProfile' );
+/** The class on a link that shows the logo, so footer.css leaves out the old mark. */
+define( 'AIPROFILE_INSIDE_LOGO_LINK_CLASS', 'aiprofile-has-logo' );
+
+/**
+ * The link's name per language (since 1.4.0), the alt text of the logo.
+ * Plain formats; %s is the business name.
+ *
+ * @return array Language code to array( with name, without name ).
+ */
+function aiprofile_inside_footer_labels() {
+	return array(
+		'nl' => array( 'Vragen en antwoorden over %s', 'Vragen en antwoorden' ),
+		'en' => array( 'Questions and answers about %s', 'Questions and answers' ),
+		'de' => array( 'Fragen und Antworten zu %s', 'Fragen und Antworten' ),
+		'fr' => array( 'Questions et réponses sur %s', 'Questions et réponses' ),
+		'es' => array( 'Preguntas y respuestas sobre %s', 'Preguntas y respuestas' ),
+		'it' => array( 'Domande e risposte su %s', 'Domande e risposte' ),
+	);
+}
+
+/**
+ * The footer link's name (since 1.4.0): "Questions and answers about <name>"
+ * in the language of the answers (settings `answers_lang`), else the plugin's
+ * translation in the site's language.
+ *
+ * @return string Plain text; escape it for an attribute.
+ */
+function aiprofile_inside_footer_label() {
+	static $label = null;
+	if ( null !== $label ) {
+		return $label;
+	}
+	$settings = aiprofile_inside_settings();
+	$name     = isset( $settings['name'] ) ? trim( wp_strip_all_tags( (string) $settings['name'] ) ) : '';
+	// Kept in the settings at Connect and on every fetch that brings another
+	// language (aiprofile_inside_get()), so no transient read on each page.
+	// A site that updated from 1.3.x reads the kept copy until its next fetch.
+	if ( ! empty( $settings['answers_lang'] ) ) {
+		$lang = (string) $settings['answers_lang'];
+	} else {
+		$lang = function_exists( 'aiprofile_inside_answers_lang' ) ? aiprofile_inside_answers_lang( isset( $settings['key'] ) ? (string) $settings['key'] : '' ) : aiprofile_inside_lang( '', '' );
+	}
+	$labels   = aiprofile_inside_footer_labels();
+	if ( isset( $labels[ $lang ] ) ) {
+		$label = '' !== $name ? sprintf( $labels[ $lang ][0], $name ) : $labels[ $lang ][1];
+	} elseif ( '' !== $name ) {
+		/* translators: %s: business name */
+		$label = sprintf( __( 'Questions and answers about %s', 'aiprofile-inside' ), $name );
+	} else {
+		$label = __( 'Questions and answers', 'aiprofile-inside' );
+	}
+	return $label;
+}
+
+/**
+ * The logo as an image (since 1.4.0), the content of the footer link. Our own
+ * file from assets/, never loaded from elsewhere; inline styles, so it is 20
+ * px high also where footer.css does not load. Only tags, attributes and
+ * styles that wp_kses_post() keeps, so a theme or plugin that runs the menu
+ * through it still shows the logo.
+ *
+ * @return string HTML.
+ */
+function aiprofile_inside_footer_logo() {
+	return sprintf(
+		'<img class="aiprofile-logo" src="%s" alt="%s" width="76" height="20" style="%s">',
+		esc_url( plugins_url( 'assets/logo.svg', AIPROFILE_INSIDE_FILE ) ),
+		esc_attr( aiprofile_inside_footer_label() ),
+		esc_attr( 'display:inline-block;width:auto;height:20px;max-width:none;margin:0;padding:0;border:0;border-radius:10px;vertical-align:middle' )
+	);
+}
+
+/**
+ * Is this label still the one the plugin gave the link?
+ *
+ * @param string $label The label as it would print.
+ * @return bool
+ */
+function aiprofile_inside_footer_label_is_ours( $label ) {
+	return AIPROFILE_INSIDE_FOOTER_LABEL === trim( html_entity_decode( wp_strip_all_tags( (string) $label ), ENT_QUOTES, 'UTF-8' ) );
+}
+
 /** The small stylesheet that puts the AiProfile mark in front of the link. */
 function aiprofile_inside_enqueue_footer_style() {
 	if ( is_admin() || ! aiprofile_inside_footer_active() ) {
@@ -68,7 +161,8 @@ function aiprofile_inside_print_footer_line() {
 	if ( ! $page_id || 'publish' !== get_post_status( $page_id ) ) {
 		return;
 	}
-	echo '<p class="aiprofile-footer"><a class="' . esc_attr( AIPROFILE_INSIDE_FOOTER_CLASS ) . '" href="' . esc_url( get_permalink( $page_id ) ) . '" title="' . esc_attr( aiprofile_inside_credit_title() ) . '">AiProfile</a></p>';
+	// Since 1.4.0 the logo instead of the text; the title stays the last attribute.
+	echo '<p class="aiprofile-footer"><a class="' . esc_attr( AIPROFILE_INSIDE_FOOTER_CLASS . ' ' . AIPROFILE_INSIDE_LOGO_LINK_CLASS ) . '" href="' . esc_url( get_permalink( $page_id ) ) . '" title="' . esc_attr( aiprofile_inside_credit_title() ) . '">' . aiprofile_inside_footer_logo() . '</a></p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts.
 }
 add_action( 'wp_footer', 'aiprofile_inside_print_footer_line' );
 
@@ -82,31 +176,73 @@ add_action( 'wp_footer', 'aiprofile_inside_print_footer_line' );
  * @return array
  */
 function aiprofile_inside_footer_item_title( $atts, $item ) {
-	if ( is_object( $item ) && aiprofile_inside_is_footer_item( $item ) && empty( $atts['title'] ) ) {
+	if ( ! is_object( $item ) || ! aiprofile_inside_is_footer_item( $item ) ) {
+		return $atts;
+	}
+	if ( empty( $atts['title'] ) ) {
 		$atts['title'] = aiprofile_inside_credit_title();
+	}
+	// Since 1.4.0: the link shows the logo (aiprofile_inside_footer_item_logo()).
+	if ( isset( $item->title ) && aiprofile_inside_footer_label_is_ours( $item->title ) ) {
+		$atts['class'] = trim( ( isset( $atts['class'] ) ? $atts['class'] . ' ' : '' ) . AIPROFILE_INSIDE_LOGO_LINK_CLASS );
 	}
 	return $atts;
 }
 add_filter( 'nav_menu_link_attributes', 'aiprofile_inside_footer_item_title', 10, 2 );
 
 /**
+ * Route 1 (since 1.4.0): our footer menu item shows the logo instead of the
+ * text "AiProfile" when it renders. The stored label stays text; a label the
+ * owner changed stays as he wrote it.
+ *
+ * @param string  $title The item's title, as it will print.
+ * @param WP_Post $item  Menu item.
+ * @return string
+ */
+function aiprofile_inside_footer_item_logo( $title, $item ) {
+	if ( is_object( $item ) && aiprofile_inside_is_footer_item( $item ) && aiprofile_inside_footer_label_is_ours( $title ) ) {
+		return aiprofile_inside_footer_logo();
+	}
+	return $title;
+}
+add_filter( 'nav_menu_item_title', 'aiprofile_inside_footer_item_logo', 10, 2 );
+
+/**
  * Route 2 (since 1.3.9): the same title on our navigation link in a block
  * theme's footer, when it renders, unless the link has a title of its own.
+ * Since 1.4.0 also the logo in place of the label "AiProfile" (a label the
+ * owner changed stays text).
  *
  * @param string $content The block's HTML.
  * @param array  $block   Parsed block.
  * @return string
  */
 function aiprofile_inside_footer_block_title( $content, $block ) {
-	if ( ! aiprofile_inside_is_footer_block( $block ) || ! empty( $block['attrs']['title'] ) || ! class_exists( 'WP_HTML_Tag_Processor' ) ) {
+	if ( ! aiprofile_inside_is_footer_block( $block ) ) {
 		return $content;
 	}
-	$tags = new WP_HTML_Tag_Processor( (string) $content );
-	if ( $tags->next_tag( 'a' ) && null === $tags->get_attribute( 'title' ) ) {
-		$tags->set_attribute( 'title', aiprofile_inside_credit_title() );
-		return $tags->get_updated_html();
+	$logo = preg_match( '#<span class="wp-block-navigation-item__label">(.*?)</span>#s', (string) $content, $label ) && aiprofile_inside_footer_label_is_ours( $label[1] );
+	$tags = class_exists( 'WP_HTML_Tag_Processor' ) ? new WP_HTML_Tag_Processor( (string) $content ) : null;
+	if ( $tags && $tags->next_tag( 'a' ) ) {
+		if ( empty( $block['attrs']['title'] ) && null === $tags->get_attribute( 'title' ) ) {
+			$tags->set_attribute( 'title', aiprofile_inside_credit_title() );
+		}
+		if ( $logo ) {
+			$tags->add_class( AIPROFILE_INSIDE_LOGO_LINK_CLASS );
+		}
+		$content = $tags->get_updated_html();
 	}
-	return $content;
+	if ( ! $logo ) {
+		return $content;
+	}
+	return (string) preg_replace_callback(
+		'#(<span class="wp-block-navigation-item__label">)(.*?)(</span>)#s',
+		function ( $m ) {
+			return aiprofile_inside_footer_label_is_ours( $m[2] ) ? $m[1] . aiprofile_inside_footer_logo() . $m[3] : $m[0];
+		},
+		(string) $content,
+		1
+	);
 }
 add_filter( 'render_block_core/navigation-link', 'aiprofile_inside_footer_block_title', 10, 2 );
 
@@ -195,7 +331,7 @@ function aiprofile_inside_footer_classic( $page_id ) {
 			'menu-item-object'    => 'page',
 			'menu-item-type'      => 'post_type',
 			'menu-item-status'    => 'publish',
-			'menu-item-title'     => 'AiProfile',
+			'menu-item-title'     => AIPROFILE_INSIDE_FOOTER_LABEL,
 			'menu-item-classes'   => AIPROFILE_INSIDE_FOOTER_CLASS,
 		)
 	);
@@ -324,7 +460,7 @@ function aiprofile_inside_footer_block( $page_id ) {
 		array(
 			'blockName'    => 'core/navigation-link',
 			'attrs'        => array(
-				'label'     => 'AiProfile',
+				'label'     => AIPROFILE_INSIDE_FOOTER_LABEL,
 				'type'      => 'page',
 				'id'        => (int) $page_id,
 				'url'       => get_permalink( $page_id ),

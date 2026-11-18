@@ -4,7 +4,7 @@ Tags: faq, questions and answers, structured data, llms.txt, ai
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.9
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ Your AiProfile questions and answers on a page of your own site, in your theme's
 
 Your AiProfile holds the questions customers ask about your business, with your answers and their sources. AiProfile Inside puts them on a page of your own website. The content stays live: what you change on AiProfile appears on your page within ten minutes, or at once if you switch that on.
 
-The answers are rendered on your server, into the page's own HTML. Search engines and AI assistants that read your page, also the ones that do not run JavaScript, see every question, answer and source link, with FAQPage structured data. No script from AiProfile runs in your visitors' browsers, and the plugin does not track your visitors.
+The answers are rendered on your server, into the page's own HTML. Search engines and AI assistants that read your page, also the ones that do not run JavaScript, see every question, answer and source link, with FAQPage structured data. No script from AiProfile runs in your visitors' browsers, and the plugin sets no cookies. Only if you switch on "See how often ChatGPT and other AI read your page" does it report views of your answers page to AiProfile (see "External services").
 
 An AiProfile account is needed: the plugin shows the profile you connect. You can find yours, or make one, on https://www.aiprofile.com.
 
@@ -22,11 +22,11 @@ An AiProfile account is needed: the plugin shows the profile you connect. You ca
 
 1. Install and activate the plugin. It opens Settings, AiProfile.
 2. The plugin looks up the AiProfile that has your site's address as its website and shows the name of your business and the number of questions. When several businesses share your site's address, you pick yours from a short list. When none has it, "Make my AiProfile" makes one for free from your website on aiprofile.com (in a new tab, in about a minute); then click "I made it, look again". Already have one under another address? Paste your AiProfile link (aiprofile.com/your-name, your profile URL, or your business id) and click Check.
-3. Click Connect. The plugin makes a page "Frequently asked questions" (in the language of your answers) with your answers and puts a small link "AiProfile" to that page in your site's footer. A page that already holds the shortcode is reused instead.
+3. Click Connect. The plugin makes a page "AiProfile of" your business ("AiProfile van ..." on a Dutch site, in the language of your answers) with your answers and puts a small AiProfile logo, linking to that page, in your site's footer. A page that already holds the shortcode is reused instead.
 
 = The link in your footer =
 
-Connecting puts a small link "AiProfile", with the AiProfile mark, in the footer of your site. It leads to your own answers page on your own site, not to another website. Where it goes:
+Connecting puts a small link in the footer of your site: the AiProfile logo (the AiProfile mark and name on a small white label, so it reads on light and dark footers). It leads to your own answers page on your own site, not to another website. The logo is an image that comes with the plugin, nothing is loaded from elsewhere, and its text for search engines and screen readers is "Questions and answers about" your business, in the language of your answers. In your menu the link is stored as the text "AiProfile": the plugin shows the logo in its place, so with the plugin switched off the menu shows the text. If you rename the link, your text stays. Where it goes:
 
 * Classic themes: as an item in the menu of your footer (a footer menu location with a menu assigned to it).
 * Block themes: as a link in the Navigation block of your footer, when that block shows a menu of its own.
@@ -40,6 +40,7 @@ Sites that connected with version 1.2 or older keep the page in their main menu.
 
 Each one you switch on or off yourself, on the same screen.
 
+* **See how often ChatGPT and other AI read your page** (off by default, also after an update). Each time your answers page is opened, by a person or by an AI crawler such as GPTBot or ClaudeBot, the plugin tells AiProfile, so AiProfile can show you how often AI reads your page. What is sent is listed under "External services" (7). No IP address, no cookies. Uses the one-time registration of "Update automatically".
 * **Update automatically** (off by default). When you change an answer on AiProfile, your page shows it straight away instead of within ten minutes. Uses a one-time registration with AiProfile; see "External services" below.
 * **Questions from visitors** (off by default). A small form "Is your question not here?" under the answers. The question reaches you on AiProfile as a question to answer. A visitor's email address is sent only if he adds it and ticks the consent box.
 * **Link to your AiProfile** (off by default). A small "Powered by AiProfile" link, with the AiProfile mark, in the badge above your answers. It shows search engines and AI assistants that your site and your verified profile belong together.
@@ -66,15 +67,17 @@ If AiProfile cannot be reached, the page shows the last copy it had (kept for 7 
 
 == External services ==
 
-This plugin connects to AiProfile (https://www.aiprofile.com), the service that hosts your profile. All requests go from your web server to AiProfile; none come from your visitors' browsers. No cookies are set and nothing about your visitors is sent, except a question a visitor chooses to send (see 4).
+This plugin connects to AiProfile (https://www.aiprofile.com), the service that hosts your profile. All requests go from your web server to AiProfile; none come from your visitors' browsers. No cookies are set and nothing about your visitors is sent, except a question a visitor chooses to send (see 4) and, only when you switch it on, a report of each view of your answers page (see 7).
 
 1. **Your questions and answers** (always, once a profile is connected). To show your answers, the plugin fetches them from `https://www.aiprofile.com/api/v1/embed`, at most once every ten minutes per profile and language, when a page with the answers is viewed, once when you click Check, and twice a day in the background (WP-Cron) to see whether your answers changed. Sent: the profile key you connected, the language, your site's address (in the User-Agent and Referer headers), whether "Link to your AiProfile" is switched on (since 1.3.5, so AiProfile can count the sites that link to their profile), and the address of your answers page (since 1.3.9, so your AiProfile can link to it; only for the profile you connected, and "none" when that page is not published).
 2. **Your business details** (when "Business details for search engines" or "llms.txt" is on; the first is on by default). The plugin fetches them from `https://www.aiprofile.com/api/v1/embed/business`, at most once an hour. Sent: the same as in 1.
-3. **Update automatically** (only when you switch it on). The plugin registers your site once at `https://www.aiprofile.com/api/v1/embed/site`. Sent: the profile key, your site's address, the address of the plugin's ping route on your site, a random secret key the plugin makes, your site's language and the plugin version. AiProfile then sends a signed message to that route when you change an answer, and the plugin refreshes its copy. When you switch this (and the question form) off, or delete the plugin, the plugin asks AiProfile to forget the registration.
+3. **Update automatically** (only when you switch it on). The plugin registers your site once at `https://www.aiprofile.com/api/v1/embed/site`. Sent: the profile key, your site's address, the address of the plugin's ping route on your site, a random secret key the plugin makes, your site's language and the plugin version. AiProfile then sends a signed message to that route when you change an answer, and the plugin refreshes its copy. When you switch this, the question form and the visit count (7) off, or delete the plugin, the plugin asks AiProfile to forget the registration.
 4. **Questions from visitors** (only when you switch it on). Uses the registration of 3. When a visitor sends a question, the plugin sends it to `https://www.aiprofile.com/api/v1/embed/question` with the language and the address of the page. The visitor's email address is sent only when he fills it in and ticks the consent box. The visitor's IP address is not sent; the plugin keeps a hash of it on your site for ten minutes, to limit how many questions one visitor can send.
 
 5. **Finding your profile** (on the settings screen, until a profile is connected). The plugin asks `https://www.aiprofile.com/api/v1/embed/find` which AiProfile has your site's address as its website, at most once every ten minutes, and again when you click "I made it, look again". Sent: your site's address and language (and your site's address in the User-Agent and Referer headers, as in 1). AiProfile answers with the name of the business, the number of questions and the link to its profile, nothing else.
 6. **Making your profile** (only when you click "Make my AiProfile"). When no AiProfile has your site's address, the settings screen shows a button "Make my AiProfile". It is a link: your browser opens `https://www.aiprofile.com/build` in a new tab, with your site's address and `src=wp-plugin` in the link, and AiProfile makes a profile from the public pages of your website. The plugin itself sends nothing for this, and nothing happens until you click.
+
+7. **Visits to your answers page** (since 1.4.0, only when you tick "See how often ChatGPT and other AI read your page", at Connect or on the settings screen; off by default, also on a site that updates from an older version). Ticking it registers your site with AiProfile once, exactly as in 3 (the same registration also lets your page show your changes at once), and every report carries the secret key of that registration, so no one else can report visits for your site. Each time your answers page is shown to a visitor or a crawler (on the public site only: not in the admin, a preview, a page builder's editor, the REST API or a feed), the plugin reports it to `https://www.aiprofile.com/api/v1/wp-visit` from your web server. Sent: the visitor's full user agent (the name of the browser or bot), the address of the page without its query string, the site the visitor came from (only its address, or the page on your own site, never search terms or other query strings), the request method, whether the visitor is logged in to your site, the time, the plugin version and the profile key you connected, plus your site's address in the User-Agent and Referer headers, as in 1. The visitor's IP address is not sent and not stored, and no cookie is read or set. Your page never waits for it: where your server can hand the page to the visitor first, the report goes right after that; on other servers the plugin keeps the reports in a small queue (at most the last 50) and WP-Cron sends them in batches in a request of its own. AiProfile uses the reports to count how often your page is read, and by which AI services. A page served from a page cache is not counted, because the plugin does not run for it. Untick the box to stop it at once; the queue is then emptied.
 
 * Terms of service: https://www.aiprofile.com/terms
 * Privacy policy: https://www.aiprofile.com/privacy
@@ -107,7 +110,7 @@ No. The answers are kept on your site and asked again at most once every ten min
 
 = Does the plugin track my visitors? =
 
-No. It sets no cookies, loads no script from AiProfile, and sends nothing about your visitors. The only exception is a question a visitor sends himself through the optional form.
+Not unless you ask it to. It sets no cookies and loads no script from AiProfile. Only when you switch on "See how often ChatGPT and other AI read your page" does it send AiProfile a short report for each view of your answers page: the user agent, the page address, the site the visitor came from, the time and whether the visitor is logged in, never an IP address or a query string. The other exception is a question a visitor sends himself through the optional form. Settings, Privacy has a suggested text for your privacy policy.
 
 = My SEO plugin already adds structured data. Will there be duplicates? =
 
@@ -134,6 +137,12 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 5. The AI access check warns when your robots.txt blocks AI crawlers.
 
 == Changelog ==
+
+= 1.4.0 =
+* The link in your footer is now the AiProfile logo, an image that comes with the plugin, on a small white label so it reads on light and dark footers. Search engines and screen readers read it as "Questions and answers about" your business, in the language of your answers. In your menu it stays the text "AiProfile", so with the plugin switched off nothing odd is left.
+* New answers pages are titled "AiProfile of" your business ("AiProfile van ..." on a Dutch site). An answers page the plugin made gets the new title once after the update, only when you never changed its title. Its address stays the same.
+* New, off unless you tick it: "See how often ChatGPT and other AI read your page". With it on, the plugin tells AiProfile each time your answers page is opened, by a person or an AI crawler: the user agent, the page address, the site the visitor came from, the time and whether the visitor is logged in. Never an IP address, a query string or a cookie, and your page does not wait for it. It uses the same one-time registration as "Update automatically". See "External services".
+* A suggested text for your privacy policy under Settings, Privacy.
 
 = 1.3.9 =
 * Your AiProfile can link to your answers page: the request for your answers now also sends the address of that page, so your profile on aiprofile.com shows a link "Frequently asked questions on own site" next to your address and website.
@@ -207,6 +216,9 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 * First version: shortcode that loads the answers with JavaScript.
 
 == Upgrade Notice ==
+
+= 1.4.0 =
+Our logo in your footer, the answers page titled "AiProfile of" your business, and an optional count of how often AI reads your page (off unless you switch it on).
 
 = 1.3.9 =
 Your AiProfile links back to your answers page, and the AiProfile links get a short description.

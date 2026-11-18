@@ -196,7 +196,9 @@ function aiprofile_inside_site_host() {
 }
 
 /**
- * The instant updates switch and the Connect button, inside a connect form.
+ * The instant updates switch, the visits switch (since 1.4.0) and the
+ * Connect button, inside a connect form. Both unticked unless the owner
+ * ticked them before.
  */
 function aiprofile_inside_render_connect_fields() {
 	?>
@@ -207,6 +209,13 @@ function aiprofile_inside_render_connect_fields() {
 		</label>
 	</p>
 	<p class="description" style="margin:-6px 0 14px 24px"><?php aiprofile_inside_instant_help(); ?></p>
+	<p>
+		<label>
+			<input type="checkbox" name="aiprofile_visits" value="1" <?php checked( (bool) aiprofile_inside_option( 'visits' ) ); ?>>
+			<strong><?php esc_html_e( 'See how often ChatGPT and other AI read your page', 'aiprofile-inside' ); ?></strong>
+		</label>
+	</p>
+	<p class="description" style="margin:-6px 0 14px 24px"><?php aiprofile_inside_visits_help(); ?></p>
 	<?php
 	submit_button( __( 'Connect', 'aiprofile-inside' ), 'primary large', 'submit', false );
 }
@@ -513,6 +522,13 @@ function aiprofile_inside_render_settings() {
 			<h3><?php esc_html_e( 'Update automatically', 'aiprofile-inside' ); ?></h3>
 			<p><label><input type="checkbox" name="aiprofile_instant" value="1" <?php checked( (bool) aiprofile_inside_option( 'instant' ) ); ?>> <?php esc_html_e( 'Update this site automatically (recommended)', 'aiprofile-inside' ); ?></label></p>
 			<p class="description"><?php aiprofile_inside_instant_help(); ?></p>
+
+			<h3><?php esc_html_e( 'AI readers', 'aiprofile-inside' ); ?></h3>
+			<p><label><input type="checkbox" name="aiprofile_visits" value="1" <?php checked( (bool) aiprofile_inside_option( 'visits' ) ); ?>> <?php esc_html_e( 'See how often ChatGPT and other AI read your page', 'aiprofile-inside' ); ?></label></p>
+			<p class="description"><?php aiprofile_inside_visits_help(); ?></p>
+			<?php if ( aiprofile_inside_option( 'visits' ) && ! aiprofile_inside_link_verified() ) : ?>
+				<p><em><?php esc_html_e( 'Waiting for AiProfile to confirm this site. Visits are counted from then on.', 'aiprofile-inside' ); ?></em></p>
+			<?php endif; ?>
 
 			<h3><?php esc_html_e( 'Questions from visitors', 'aiprofile-inside' ); ?></h3>
 			<p><label><input type="checkbox" name="aiprofile_questions" value="1" <?php checked( (bool) aiprofile_inside_option( 'questions' ) ); ?>> <?php esc_html_e( 'Show "Is your question not here?" under the answers', 'aiprofile-inside' ); ?></label></p>

@@ -48,12 +48,17 @@ delete_option( 'aiprofile_inside_cache_keys' );
 delete_option( 'aiprofile_inside_last_fetch' );
 delete_option( 'aiprofile_inside_settings' );
 delete_option( 'aiprofile_inside_site' );
-// The version whose one-time steps ran (since 1.3.5).
+// The version whose one-time steps ran (since 1.3.5), and the 1.4.0 title step.
 delete_option( 'aiprofile_inside_upgraded' );
+delete_option( 'aiprofile_inside_title_140' );
 // What the page layout check saw, and its one-off purge (since 1.3.6).
 delete_option( 'aiprofile_inside_use_own_template' );
 wp_clear_scheduled_hook( 'aiprofile_inside_layout_purge' );
 delete_transient( 'aiprofile_inside_seen_pings' );
+// The visit reports waiting for WP-Cron (since 1.4.0).
+delete_option( 'aiprofile_inside_visit_queue' );
+delete_option( 'aiprofile_inside_visit_lock' );
+wp_clear_scheduled_hook( 'aiprofile_inside_flush_visits' );
 // The twice-daily check for new answers (since 1.3.2).
 wp_clear_scheduled_hook( 'aiprofile_inside_refresh' );
 // The page with the answers stays: it is the owner's content now.

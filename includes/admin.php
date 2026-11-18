@@ -289,8 +289,13 @@ function aiprofile_inside_handle_connect() {
 	$settings         = aiprofile_inside_settings();
 	$settings['key']  = $pending['key'];
 	$settings['name'] = $pending['name'];
-	// The one choice on the found screen: instant updates, unticked by default.
+	// The choices on the found screen: instant updates and (since 1.4.0) the
+	// visit reports, both unticked by default.
 	$settings['instant'] = ! empty( $_POST['aiprofile_instant'] );
+	$settings['visits']  = ! empty( $_POST['aiprofile_visits'] );
+	// The language the answers come in (since 1.4.0), for the page title and
+	// the footer link's text; kept up to date by aiprofile_inside_get().
+	$settings['answers_lang'] = aiprofile_inside_answers_lang( $settings['key'], true );
 
 	$page                = aiprofile_inside_ensure_page( $settings );
 	$settings['page_id'] = $page['id'];
@@ -329,7 +334,8 @@ add_action( 'admin_post_aiprofile_inside_connect', 'aiprofile_inside_handle_conn
 
 /**
  * Bring the link with AiProfile in line with the switches: register when
- * instant updates or the question form is on, forget it when both are off.
+ * instant updates, the question form or the visit reports are on, forget it
+ * when all three are off.
  *
  * @param bool $again Register even when already registered (another profile).
  */
@@ -356,6 +362,7 @@ function aiprofile_inside_handle_settings() {
 	$settings['credit']     = ! empty( $_POST['aiprofile_credit'] );
 	$settings['llms']       = ! empty( $_POST['aiprofile_llms'] );
 	$settings['robots_fix'] = ! empty( $_POST['aiprofile_robots_fix'] );
+	$settings['visits']     = ! empty( $_POST['aiprofile_visits'] );
 	$schema                 = isset( $_POST['aiprofile_schema'] ) ? sanitize_key( wp_unslash( $_POST['aiprofile_schema'] ) ) : 'faq';
 	$settings['schema']       = in_array( $schema, array( 'off', 'faq', 'site' ), true ) ? $schema : 'faq';
 	$settings['credit_asked'] = true;
@@ -369,6 +376,10 @@ function aiprofile_inside_handle_settings() {
 		}
 	}
 	update_option( AIPROFILE_INSIDE_SETTINGS_OPTION, $settings, false );
+	if ( ! $settings['visits'] ) {
+		// Switched off: what still waits for WP-Cron is not sent.
+		aiprofile_inside_clear_visit_queue();
+	}
 
 	aiprofile_inside_sync_link();
 	// The page shows the link, the form or neither from now on.
@@ -498,13 +509,18 @@ function aiprofile_inside_ensure_page( $settings ) {
 		);
 	}
 
-	$id = wp_insert_post(
+	// Since 1.4.0 "AiProfile of <name>", in the language of the answers
+	// (includes/answers-page.php). The slug comes from WordPress, once.
+	$title = aiprofile_inside_answers_page_title(
+		! empty( $settings['answers_lang'] ) ? (string) $settings['answers_lang'] : aiprofile_inside_answers_lang( isset( $settings['key'] ) ? $settings['key'] : '', true ),
+		isset( $settings['name'] ) ? (string) $settings['name'] : ''
+	);
+	$id    = wp_insert_post(
 		wp_slash(
 			array(
 				'post_type'      => 'page',
 				'post_status'    => 'publish',
-				// In the language of the answers (includes/answers-page.php).
-				'post_title'     => aiprofile_inside_page_title( aiprofile_inside_answers_lang( isset( $settings['key'] ) ? $settings['key'] : '', true ) ),
+				'post_title'     => $title,
 				'post_content'   => "<!-- wp:shortcode -->\n[aiprofile]\n<!-- /wp:shortcode -->",
 				'comment_status' => 'closed',
 				'ping_status'    => 'closed',

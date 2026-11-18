@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.3.9
+ * Version:           1.4.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -84,13 +84,21 @@
  * published), so the AiProfile profile can link to it. "Powered by AiProfile"
  * and the footer link get a title ("Questions answered by the owner of ...,
  * via AiProfile"); the kses list keeps a title on links.
+ *
+ * Since 1.4.0: the footer link shows our logo as an image (assets/logo.svg,
+ * with "Questions and answers about ..." in the language of the answers as
+ * its alt text; the stored label stays text) and the answers page is titled
+ * "AiProfile of ..." (includes/footer.php, includes/answers-page.php). And,
+ * only when the owner ticks it, each view of the answers page is reported to
+ * AiProfile with the site's registration secret, without an IP address or a
+ * query string, and never while the visitor waits (includes/visits.php).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.3.9' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.4.0' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */
@@ -135,7 +143,7 @@ function aiprofile_inside_settings() {
  * the content request, or that changes the site beyond the answers page, is
  * off until the owner switches it on.
  *
- * @param string $name instant, questions, schema, llms, credit, robots_fix or layout.
+ * @param string $name instant, questions, schema, llms, credit, robots_fix, layout or visits.
  * @return mixed
  */
 function aiprofile_inside_option( $name ) {
@@ -147,6 +155,7 @@ function aiprofile_inside_option( $name ) {
 		'credit'     => false, // The "Powered by AiProfile" link (wordpress.org guideline 10: opt-in).
 		'robots_fix' => false, // Let AI crawlers in through the virtual robots.txt.
 		'layout'     => 'auto', // The answers page's layout: auto, plugin or theme (includes/layout.php).
+		'visits'     => false, // Report each view of the answers page to AiProfile (includes/visits.php, 1.4.0).
 	);
 	$s = aiprofile_inside_settings();
 	return array_key_exists( $name, $s ) ? $s[ $name ] : ( isset( $defaults[ $name ] ) ? $defaults[ $name ] : null );
@@ -608,6 +617,28 @@ function aiprofile_inside_http_args( $extra = array() ) {
 }
 
 /**
+ * Keep the language the connected profile's answers come in (since 1.4.0,
+ * settings `answers_lang`), for the footer link's text. Only for the site's
+ * own language (what the answers page shows), and written only when it
+ * changed.
+ *
+ * @param string $key  Profile key of the fetch.
+ * @param string $lang Language asked for.
+ * @param string $html The fetched fragment.
+ */
+function aiprofile_inside_note_answers_lang( $key, $lang, $html ) {
+	$settings = aiprofile_inside_settings();
+	if ( empty( $settings['key'] ) || aiprofile_inside_normalize_key( (string) $settings['key'] ) !== $key || aiprofile_inside_lang( '', '' ) !== $lang ) {
+		return;
+	}
+	$served = aiprofile_inside_html_lang( $html );
+	if ( '' !== $served && ( ! isset( $settings['answers_lang'] ) || $settings['answers_lang'] !== $served ) ) {
+		$settings['answers_lang'] = $served;
+		update_option( AIPROFILE_INSIDE_SETTINGS_OPTION, $settings, false );
+	}
+}
+
+/**
  * Fetch the fragment from AiProfile.
  *
  * @param string $key  Profile key.
@@ -778,6 +809,7 @@ function aiprofile_inside_get( $key, $lang ) {
 		set_transient( $cache_key, $payload, AIPROFILE_INSIDE_FRESH_TTL );
 		set_transient( $good_key, $payload, AIPROFILE_INSIDE_GOOD_TTL );
 		$served = 'fresh';
+		aiprofile_inside_note_answers_lang( $key, $lang, $result['html'] );
 	} elseif ( 'not_found' === $result['status'] ) {
 		$payload = array();
 		set_transient( $cache_key, $payload, AIPROFILE_INSIDE_FRESH_TTL );
@@ -861,6 +893,10 @@ function aiprofile_inside_shortcode( $atts ) {
 		return '<!-- AiProfile Inside: no AiProfile connected yet -->';
 	}
 	$lang = aiprofile_inside_lang( '' !== $atts['taal'] ? $atts['taal'] : $atts['lang'], $key );
+	if ( $connected && function_exists( 'aiprofile_inside_note_visit' ) ) {
+		// Since 1.4.0, only when the owner switched it on: report this view (includes/visits.php).
+		aiprofile_inside_note_visit( $key );
+	}
 
 	$data = aiprofile_inside_get( $key, $lang );
 	if ( empty( $data['html'] ) ) {
@@ -912,6 +948,7 @@ require_once __DIR__ . '/includes/footer.php';
 require_once __DIR__ . '/includes/page-cache.php';
 require_once __DIR__ . '/includes/answers-page.php';
 require_once __DIR__ . '/includes/layout.php';
+require_once __DIR__ . '/includes/visits.php';
 
 // Only in the ZIP for direct installs, not in the WordPress.org build.
 if ( is_readable( __DIR__ . '/includes/languages.php' ) ) {

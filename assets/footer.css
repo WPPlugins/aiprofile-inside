@@ -5,6 +5,11 @@
  * in a footer menu (.aiprofile-footer-link on the menu item) and in the
  * plugin's own line (.aiprofile-footer). The link keeps the theme's font,
  * size and colour.
+ *
+ * Since 1.4.0 the link shows the logo as an image (img.aiprofile-logo, with
+ * its own inline style) and the link gets the class aiprofile-has-logo; the
+ * mark below then stays away. It is only for a label the owner changed,
+ * which stays text.
  */
 
 .aiprofile-footer-link > a::before,
@@ -17,6 +22,24 @@
 	vertical-align: -0.2em;
 	border-radius: 50%;
 	background: #2e5a8f url("cdot.svg") center / 62% 62% no-repeat;
+}
+
+/* The plugin adds this class to a link that shows the logo (since 1.4.0). */
+.aiprofile-footer-link > a.aiprofile-has-logo::before,
+.aiprofile-footer > a.aiprofile-has-logo::before {
+	content: none;
+	display: none;
+}
+
+.aiprofile-footer-link .aiprofile-logo,
+.aiprofile-footer .aiprofile-logo {
+	display: inline-block;
+	width: auto;
+	height: 20px;
+	max-width: none;
+	vertical-align: middle;
+	/* Dark modes that dim images (Twenty Twenty-One) would grey the white label. */
+	filter: none !important;
 }
 
 /* The plugin's own line, when the theme has no footer menu. */
