@@ -196,9 +196,10 @@ function aiprofile_inside_site_host() {
 }
 
 /**
- * The instant updates switch, the visits switch (since 1.4.0) and the
- * Connect button, inside a connect form. Both unticked unless the owner
- * ticked them before.
+ * The instant updates switch, the visits switch (since 1.4.0), the link to
+ * the AiProfile (since 1.4.1) and the Connect button, inside a connect form.
+ * The link box is unticked unless the owner switched the link on before
+ * (wordpress.org guideline 10: a credit link is opt-in).
  */
 function aiprofile_inside_render_connect_fields() {
 	?>
@@ -216,6 +217,13 @@ function aiprofile_inside_render_connect_fields() {
 		</label>
 	</p>
 	<p class="description" style="margin:-6px 0 14px 24px"><?php aiprofile_inside_visits_help(); ?></p>
+	<p>
+		<label>
+			<input type="checkbox" name="aiprofile_credit" value="1" <?php checked( (bool) aiprofile_inside_option( 'credit' ) ); ?>>
+			<strong><?php esc_html_e( 'Link to my AiProfile (recommended)', 'aiprofile-inside' ); ?></strong>
+		</label>
+	</p>
+	<p class="description" style="margin:-6px 0 14px 24px"><?php esc_html_e( 'A small "Powered by AiProfile" link above your answers shows search engines and AI assistants that your site and your verified AiProfile belong together.', 'aiprofile-inside' ); ?></p>
 	<?php
 	submit_button( __( 'Connect', 'aiprofile-inside' ), 'primary large', 'submit', false );
 }
@@ -268,7 +276,7 @@ function aiprofile_inside_render_found( $pending, $detected = false ) {
 				?>
 			</p>
 		<?php endif; ?>
-		<p><?php esc_html_e( 'Connect makes a page with your answers, and puts a small link "AiProfile" to that page in the footer of your site. You can remove the link again on the next screen.', 'aiprofile-inside' ); ?></p>
+		<p><?php esc_html_e( 'Connect makes a page with your answers, and puts a small AiProfile logo linking to that page in the footer of your site. You can remove the link again on the next screen.', 'aiprofile-inside' ); ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline-block;margin-right:12px">
 			<input type="hidden" name="action" value="aiprofile_inside_connect">
 			<?php wp_nonce_field( 'aiprofile_inside_connect' ); ?>
@@ -325,7 +333,7 @@ function aiprofile_inside_render_choose( $matches ) {
 					</p>
 				<?php endforeach; ?>
 			</fieldset>
-			<p><?php esc_html_e( 'Connect makes a page with your answers, and puts a small link "AiProfile" to that page in the footer of your site. You can remove the link again on the next screen.', 'aiprofile-inside' ); ?></p>
+			<p><?php esc_html_e( 'Connect makes a page with your answers, and puts a small AiProfile logo linking to that page in the footer of your site. You can remove the link again on the next screen.', 'aiprofile-inside' ); ?></p>
 			<?php aiprofile_inside_render_connect_fields(); ?>
 		</form>
 		<?php aiprofile_inside_render_other_link( __( 'None of these?', 'aiprofile-inside' ) ); ?>

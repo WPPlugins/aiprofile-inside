@@ -92,6 +92,12 @@ function aiprofile_inside_footer_label() {
 		return $label;
 	}
 	$settings = aiprofile_inside_settings();
+	// Since 1.4.1 (AIP-703): the alt text AiProfile sends ("Vragen en
+	// antwoorden over <naam>, <soort> in <plaats>"), kept in the settings.
+	if ( ! empty( $settings['texts']['footerAlt'] ) ) {
+		$label = (string) $settings['texts']['footerAlt'];
+		return $label;
+	}
 	$name     = isset( $settings['name'] ) ? trim( wp_strip_all_tags( (string) $settings['name'] ) ) : '';
 	// Kept in the settings at Connect and on every fetch that brings another
 	// language (aiprofile_inside_get()), so no transient read on each page.

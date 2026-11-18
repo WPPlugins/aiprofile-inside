@@ -289,17 +289,48 @@ function aiprofile_inside_handle_connect() {
 	$settings         = aiprofile_inside_settings();
 	$settings['key']  = $pending['key'];
 	$settings['name'] = $pending['name'];
-	// The choices on the found screen: instant updates and (since 1.4.0) the
-	// visit reports, both unticked by default.
-	$settings['instant'] = ! empty( $_POST['aiprofile_instant'] );
-	$settings['visits']  = ! empty( $_POST['aiprofile_visits'] );
+	// The choices on the found screen: instant updates, (since 1.4.0) the
+	// visit reports and (since 1.4.1) the link to the AiProfile, all unticked
+	// by default. Connect with the link box on or off is the owner's answer,
+	// so the separate question after Connect is not shown (credit_asked).
+	$settings['instant']      = ! empty( $_POST['aiprofile_instant'] );
+	$settings['visits']       = ! empty( $_POST['aiprofile_visits'] );
+	$settings['credit']       = ! empty( $_POST['aiprofile_credit'] );
+	$settings['credit_asked'] = true;
+	// Stored before the first content request below, so that request already
+	// reports the owner's choice to AiProfile (X-AiProfile-Credit, 1.3.5).
+	update_option( AIPROFILE_INSIDE_SETTINGS_OPTION, $settings, false );
 	// The language the answers come in (since 1.4.0), for the page title and
 	// the footer link's text; kept up to date by aiprofile_inside_get().
+	// No X-AiProfile-Page while connecting: the page is not settled yet. And
+	// no rename from that content request: Connect renames after its final
+	// save below, so nothing writes the settings behind its back.
+	aiprofile_inside_skip_page_header( true );
+	aiprofile_inside_connecting( true );
 	$settings['answers_lang'] = aiprofile_inside_answers_lang( $settings['key'], true );
+	// The site's own language (since 1.4.1): the answers' language may follow
+	// a fetch in this language later, never one in another.
+	$site_locale           = (string) get_option( 'WPLANG' );
+	$settings['site_lang'] = aiprofile_inside_lang( '' !== $site_locale ? $site_locale : 'en_US', '' );
+
+	// The page title and footer alt text AiProfile sent with the answers
+	// (since 1.4.1, AIP-703), from the copy the fetch above made or found.
+	$texts = aiprofile_inside_kept_texts( $settings['key'] );
+	if ( ! empty( $texts ) ) {
+		$settings['texts'] = $texts;
+	} else {
+		unset( $settings['texts'] );
+	}
 
 	$page                = aiprofile_inside_ensure_page( $settings );
+	aiprofile_inside_skip_page_header( false );
 	$settings['page_id'] = $page['id'];
 	$settings['adopted'] = $page['adopted'];
+	if ( ! empty( $page['created'] ) ) {
+		// The title the plugin gave the new page, so a later title from
+		// AiProfile may follow it (aiprofile_inside_retitle_page()).
+		$settings['title_set'] = get_post_field( 'post_title', $page['id'], 'raw' );
+	}
 	if ( $page['id'] ) {
 		// A page made by hand may name a profile in its shortcode; that would
 		// win over the connected one, so the page follows the connection.
@@ -315,6 +346,11 @@ function aiprofile_inside_handle_connect() {
 
 	update_option( AIPROFILE_INSIDE_SETTINGS_OPTION, $settings, false );
 	delete_transient( aiprofile_inside_pending_key() );
+	aiprofile_inside_connecting( false );
+	// A page made before (connecting again, maybe with another profile) gets
+	// AiProfile's title too, while its title is still one the plugin gave it.
+	// After the final save, so the title it records (title_set) stays.
+	aiprofile_inside_retitle_page( aiprofile_inside_settings() );
 	if ( $page['id'] ) {
 		// A new page, or one that was not public before: into the sitemap search engines get.
 		aiprofile_inside_refresh_sitemaps();
@@ -480,7 +516,7 @@ function aiprofile_inside_unpin_shortcode( $m ) {
  * already holds the shortcode (made by hand), else a new published page.
  *
  * @param array $settings Current settings.
- * @return array { id: int, adopted: bool }
+ * @return array { id: int, adopted: bool, created: bool (a new page) }
  */
 function aiprofile_inside_ensure_page( $settings ) {
 	if ( ! empty( $settings['page_id'] ) ) {
@@ -511,7 +547,9 @@ function aiprofile_inside_ensure_page( $settings ) {
 
 	// Since 1.4.0 "AiProfile of <name>", in the language of the answers
 	// (includes/answers-page.php). The slug comes from WordPress, once.
-	$title = aiprofile_inside_answers_page_title(
+	// Since 1.4.1 the title AiProfile sends ("AiProfile van <naam>, <soort> in
+	// <plaats>"), else the plugin's own.
+	$title = ! empty( $settings['texts']['pageTitle'] ) ? (string) $settings['texts']['pageTitle'] : aiprofile_inside_answers_page_title(
 		! empty( $settings['answers_lang'] ) ? (string) $settings['answers_lang'] : aiprofile_inside_answers_lang( isset( $settings['key'] ) ? $settings['key'] : '', true ),
 		isset( $settings['name'] ) ? (string) $settings['name'] : ''
 	);
@@ -531,6 +569,7 @@ function aiprofile_inside_ensure_page( $settings ) {
 	return array(
 		'id'      => is_wp_error( $id ) ? 0 : (int) $id,
 		'adopted' => false,
+		'created' => ! is_wp_error( $id ) && $id,
 	);
 }
 

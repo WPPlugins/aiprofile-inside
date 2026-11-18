@@ -248,6 +248,9 @@ function aiprofile_inside_refresh() {
 
 		if ( 'ok' === $result['status'] ) {
 			$payload = aiprofile_inside_payload( $key, $lang, $result );
+			// Since 1.4.1: the language and the texts from AiProfile, as on a
+			// visitor's fetch, so the title follows without a visitor.
+			aiprofile_inside_note_answers_lang( $key, $lang, $result['html'], isset( $result['texts'] ) ? $result['texts'] : array() );
 			// No kept copy counts as changed: the page cache may still hold an old one.
 			$is_new = aiprofile_inside_payload_hash( $payload ) !== aiprofile_inside_payload_hash( $good );
 			aiprofile_inside_remember_key( $cache_key );

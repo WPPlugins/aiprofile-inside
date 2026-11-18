@@ -115,3 +115,8 @@ div.aiprofile-inside details.aiprofile-qa p.aiprofile-sources {
 .aiprofile-inside-page .aiprofile-inside-page-title {
 	margin: 0 0 24px;
 }
+
+/* The first sentence above the answers (since 1.4.1, AIP-703): some room before the first group. */
+.aiprofile-inside .aiprofile-intro {
+	margin: 0 0 1.5em;
+}

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.4.0
+ * Version:           1.4.1
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -92,13 +92,22 @@
  * only when the owner ticks it, each view of the answers page is reported to
  * AiProfile with the site's registration secret, without an IP address or a
  * query string, and never while the visitor waits (includes/visits.php).
+ *
+ * Since 1.4.1: the Connect screen asks for the link to the AiProfile ("Powered
+ * by AiProfile") as a third checkbox, unticked; Connect saves the answer, so
+ * the separate question after Connect only shows on sites never asked
+ * (includes/admin-screen.php, includes/admin.php). And the answers page's
+ * title and the footer logo's alt text come from AiProfile (the
+ * X-AiProfile-Texts header: "AiProfile van <naam>, <soort> in <plaats>"),
+ * kept in the settings; our page follows a new title while its title is still
+ * one the plugin gave it (aiprofile_inside_retitle_page()).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.4.0' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.4.1' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */
@@ -453,6 +462,7 @@ function aiprofile_inside_styles() {
 		'credit'    => 'flex:none;display:flex;align-items:center;align-self:stretch;margin:0 0 0 -19px;padding:0 0 0 18px;max-width:none;font-size:12px;line-height:1.4;white-space:nowrap;border-left:1px solid #e2e8f0',
 		'link'      => 'display:inline-flex;align-items:center;gap:8px;font-weight:600;color:#556273 !important;text-decoration:none;background:none;border:0;box-shadow:none',
 		'cdot'      => 'display:block;flex:none;width:22px;height:22px;max-width:none;margin:0;padding:0;border:0;border-radius:50%;box-shadow:none',
+		'intro'     => 'margin:0 0 1.5em;max-width:none',
 	);
 }
 
@@ -522,6 +532,8 @@ function aiprofile_inside_inline_styles( $html ) {
 		array(
 			'<summary class="aiprofile-question">' => '<summary class="aiprofile-question" style="' . aiprofile_inside_style( 'question' ) . '">',
 			'<p class="aiprofile-answer">'         => '<p class="aiprofile-answer" style="' . aiprofile_inside_style( 'answer' ) . '">',
+			// The first sentence above the answers (since 1.4.1, AIP-703).
+			'<p class="aiprofile-intro">'          => '<p class="aiprofile-intro" style="' . aiprofile_inside_style( 'intro' ) . '">',
 		)
 	);
 }
@@ -567,6 +579,23 @@ function aiprofile_inside_profile_url_from_html( $html ) {
  */
 function aiprofile_inside_truthy( $value ) {
 	return in_array( strtolower( trim( (string) $value ) ), array( '1', 'ja', 'yes', 'true', 'on', 'y', 'j' ), true );
+}
+
+/**
+ * Leave the X-AiProfile-Page header out of the content requests of this
+ * request (since 1.4.1): during Connect the stored page id can still be the
+ * one from before (a reinstall), and "none" would clear the profile's link
+ * to the answers page. The next front-end fetch reports the real page.
+ *
+ * @param bool|null $skip True or false to set, null to read.
+ * @return bool
+ */
+function aiprofile_inside_skip_page_header( $skip = null ) {
+	static $skipped = false;
+	if ( null !== $skip ) {
+		$skipped = (bool) $skip;
+	}
+	return $skipped;
 }
 
 /**
@@ -618,24 +647,103 @@ function aiprofile_inside_http_args( $extra = array() ) {
 
 /**
  * Keep the language the connected profile's answers come in (since 1.4.0,
- * settings `answers_lang`), for the footer link's text. Only for the site's
- * own language (what the answers page shows), and written only when it
- * changed.
+ * settings `answers_lang`), for the footer link's text, and (since 1.4.1) the
+ * page title and footer alt text AiProfile sends (settings `texts`). Only for
+ * the site's own language (what the answers page shows), and written only when
+ * it changed.
  *
- * @param string $key  Profile key of the fetch.
- * @param string $lang Language asked for.
- * @param string $html The fetched fragment.
+ * @param string $key   Profile key of the fetch.
+ * @param string $lang  Language asked for.
+ * @param string $html  The fetched fragment.
+ * @param array  $texts { pageTitle, footerAlt } from AiProfile, or an empty array.
  */
-function aiprofile_inside_note_answers_lang( $key, $lang, $html ) {
+function aiprofile_inside_note_answers_lang( $key, $lang, $html, $texts = array() ) {
 	$settings = aiprofile_inside_settings();
-	if ( empty( $settings['key'] ) || aiprofile_inside_normalize_key( (string) $settings['key'] ) !== $key || aiprofile_inside_lang( '', '' ) !== $lang ) {
+	if ( empty( $settings['key'] ) || aiprofile_inside_normalize_key( (string) $settings['key'] ) !== $key ) {
 		return;
 	}
-	$served = aiprofile_inside_html_lang( $html );
-	if ( '' !== $served && ( ! isset( $settings['answers_lang'] ) || $settings['answers_lang'] !== $served ) ) {
+	$changed   = false;
+	$served    = aiprofile_inside_html_lang( $html );
+	$site_lang = aiprofile_inside_site_own_lang();
+	// The answers page's language is set at Connect. It follows a fetch only
+	// in the site's own language (site_lang, kept at Connect): when the
+	// profile gains the site's language, the answers switch to it. A fetch in
+	// any other language never changes it: on a multilingual site (Polylang,
+	// WPML) the locale differs per request, and /en/ and /nl/ would take
+	// turns. A site from before 1.4.1 without a language takes the first one
+	// a fetch in its own language brings.
+	if ( '' !== $served && ( ( $served === $site_lang && ( empty( $settings['answers_lang'] ) || $settings['answers_lang'] !== $served ) )
+		|| ( empty( $settings['answers_lang'] ) && $site_lang === $lang ) ) ) {
 		$settings['answers_lang'] = $served;
+		$changed                  = true;
+	}
+	// Since 1.4.1 (AIP-703): the page title and footer alt text AiProfile
+	// sends with the answers, only when they are in the language of the
+	// answers page (answers_lang), so other languages never rename it. A new
+	// title renames our page while its title is still one we gave it.
+	$retitle = false;
+	$ours    = '' !== $served && ! empty( $settings['answers_lang'] ) && $settings['answers_lang'] === $served;
+	if ( $ours && ! empty( $texts ) && ( ! isset( $settings['texts'] ) || $settings['texts'] !== $texts ) ) {
+		$retitle           = ! isset( $settings['texts']['pageTitle'] ) || $settings['texts']['pageTitle'] !== $texts['pageTitle'];
+		$settings['texts'] = $texts;
+		$changed           = true;
+	}
+	if ( $changed ) {
 		update_option( AIPROFILE_INSIDE_SETTINGS_OPTION, $settings, false );
 	}
+	if ( $retitle && function_exists( 'aiprofile_inside_retitle_later' ) ) {
+		aiprofile_inside_retitle_later();
+	}
+}
+
+/**
+ * The site's own language (since 1.4.1): kept in the settings at Connect
+ * (`site_lang`), else the language set under Settings, General, never the
+ * locale of this request, which a multilingual plugin changes per page.
+ *
+ * @return string Two or three lowercase letters.
+ */
+function aiprofile_inside_site_own_lang() {
+	$settings = aiprofile_inside_settings();
+	if ( ! empty( $settings['site_lang'] ) ) {
+		return (string) $settings['site_lang'];
+	}
+	$locale = (string) get_option( 'WPLANG' );
+	return aiprofile_inside_lang( '' !== $locale ? $locale : 'en_US', '' );
+}
+
+/**
+ * The texts AiProfile sends with the answers (since 1.4.1, AIP-703): the X-AiProfile-Texts header,
+ * percent-encoded JSON with the page title and the footer alt text in the answers' language.
+ * Plain text, at most 300 characters each; only when both are there.
+ *
+ * @param array|WP_Error $response The content request's response.
+ * @return array { pageTitle, footerAlt }, or an empty array.
+ */
+function aiprofile_inside_texts_from_response( $response ) {
+	$raw  = (string) wp_remote_retrieve_header( $response, 'x-aiprofile-texts' );
+	$data = '' !== $raw ? json_decode( rawurldecode( $raw ), true ) : null;
+	if ( ! is_array( $data ) || empty( $data['pageTitle'] ) || empty( $data['footerAlt'] ) ) {
+		return array();
+	}
+	// Plain text: tags out, white space as one space, at most 300 characters
+	// (mb_substr: a business name can hold any letter). Not
+	// sanitize_text_field, which would eat a "%" followed by two hex digits;
+	// wp_update_post() escapes the title itself.
+	// A "<" that cannot start a tag ("Tom <3 Coffee") is kept: it is set
+	// aside before the tags go and put back after, as sanitize_text_field
+	// does with its own check.
+	$clean = function ( $value ) {
+		$text = (string) preg_replace( '/<(?![a-zA-Z\/!?])/', "\x01", (string) $value );
+		$text = str_replace( "\x01", '<', wp_strip_all_tags( $text ) );
+		$text = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
+		return trim( mb_substr( $text, 0, 300 ) );
+	};
+	$texts = array(
+		'pageTitle' => $clean( $data['pageTitle'] ),
+		'footerAlt' => $clean( $data['footerAlt'] ),
+	);
+	return '' !== $texts['pageTitle'] && '' !== $texts['footerAlt'] ? $texts : array();
 }
 
 /**
@@ -674,7 +782,7 @@ function aiprofile_inside_fetch( $key, $lang ) {
 	);
 	// Since 1.3.9, for the connected profile only: where the answers page is,
 	// so the AiProfile profile can link to it ("none" when it is not published).
-	$page = aiprofile_inside_answers_page_header( $key );
+	$page = aiprofile_inside_skip_page_header() ? '' : aiprofile_inside_answers_page_header( $key );
 	if ( '' !== $page ) {
 		$headers['X-AiProfile-Page'] = $page;
 	}
@@ -721,6 +829,7 @@ function aiprofile_inside_fetch( $key, $lang ) {
 		'status' => 'ok',
 		'html'   => aiprofile_inside_kses( $body ),
 		'jsonld' => $jsonld,
+		'texts'  => aiprofile_inside_texts_from_response( $response ),
 		'detail' => (string) $code,
 	);
 }
@@ -781,6 +890,7 @@ function aiprofile_inside_payload( $key, $lang, $result ) {
 		'stale'      => false,
 		'key'        => $key,
 		'lang'       => $lang,
+		'texts'      => isset( $result['texts'] ) ? $result['texts'] : array(),
 	);
 }
 
@@ -809,7 +919,7 @@ function aiprofile_inside_get( $key, $lang ) {
 		set_transient( $cache_key, $payload, AIPROFILE_INSIDE_FRESH_TTL );
 		set_transient( $good_key, $payload, AIPROFILE_INSIDE_GOOD_TTL );
 		$served = 'fresh';
-		aiprofile_inside_note_answers_lang( $key, $lang, $result['html'] );
+		aiprofile_inside_note_answers_lang( $key, $lang, $result['html'], isset( $result['texts'] ) ? $result['texts'] : array() );
 	} elseif ( 'not_found' === $result['status'] ) {
 		$payload = array();
 		set_transient( $cache_key, $payload, AIPROFILE_INSIDE_FRESH_TTL );

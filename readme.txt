@@ -4,7 +4,7 @@ Tags: faq, questions and answers, structured data, llms.txt, ai
 Requires at least: 6.5
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,7 +22,7 @@ An AiProfile account is needed: the plugin shows the profile you connect. You ca
 
 1. Install and activate the plugin. It opens Settings, AiProfile.
 2. The plugin looks up the AiProfile that has your site's address as its website and shows the name of your business and the number of questions. When several businesses share your site's address, you pick yours from a short list. When none has it, "Make my AiProfile" makes one for free from your website on aiprofile.com (in a new tab, in about a minute); then click "I made it, look again". Already have one under another address? Paste your AiProfile link (aiprofile.com/your-name, your profile URL, or your business id) and click Check.
-3. Click Connect. The plugin makes a page "AiProfile of" your business ("AiProfile van ..." on a Dutch site, in the language of your answers) with your answers and puts a small AiProfile logo, linking to that page, in your site's footer. A page that already holds the shortcode is reused instead.
+3. Click Connect. The plugin makes a page "AiProfile of" your business, with its type and place ("AiProfile van De Gouden Korst, bakkerij in Amsterdam" on a Dutch site, in the language of your answers) with your answers and puts a small AiProfile logo, linking to that page, in your site's footer. A page that already holds the shortcode is reused instead.
 
 = The link in your footer =
 
@@ -43,7 +43,7 @@ Each one you switch on or off yourself, on the same screen.
 * **See how often ChatGPT and other AI read your page** (off by default, also after an update). Each time your answers page is opened, by a person or by an AI crawler such as GPTBot or ClaudeBot, the plugin tells AiProfile, so AiProfile can show you how often AI reads your page. What is sent is listed under "External services" (7). No IP address, no cookies. Uses the one-time registration of "Update automatically".
 * **Update automatically** (off by default). When you change an answer on AiProfile, your page shows it straight away instead of within ten minutes. Uses a one-time registration with AiProfile; see "External services" below.
 * **Questions from visitors** (off by default). A small form "Is your question not here?" under the answers. The question reaches you on AiProfile as a question to answer. A visitor's email address is sent only if he adds it and ticks the consent box.
-* **Link to your AiProfile** (off by default). A small "Powered by AiProfile" link, with the AiProfile mark, in the badge above your answers. It shows search engines and AI assistants that your site and your verified profile belong together.
+* **Link to your AiProfile** (off by default; since 1.4.1 asked on the Connect screen, unticked). A small "Powered by AiProfile" link, with the AiProfile mark, in the badge above your answers. It shows search engines and AI assistants that your site and your verified profile belong together.
 * **Business details for search engines** (on the answers page by default). schema.org LocalBusiness structured data with your business name, address, phone number, opening hours, website and profiles. Also possible on every page, or off. Left out automatically when Yoast SEO, Rank Math or All in One SEO already describes your business.
 * **llms.txt** (off by default). Serves /llms.txt with your business and a link to your answers page, for AI tools that read that file. Only when your site has no llms.txt file of its own.
 * **Page layout** (switched on by the plugin when needed). Some themes build their pages from fields of their own and leave out the page content, so the answers do not show. The plugin then shows your answers page in its own layout: your theme's header and footer, with the page title and your answers between them. It switches this on by itself when your answers did not show on two views of the page; you can switch it on or off yourself. Only your answers page uses it, and never on a block theme.
@@ -138,6 +138,11 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 
 == Changelog ==
 
+= 1.4.1 =
+* The question "Link to my AiProfile" is now on the Connect screen, as a third checkbox next to the other two. It stays unticked until you tick it. Connect saves your answer, so the separate question after connecting no longer appears. You can still change it in the settings. Sites that connected before and were never asked still get the question after Connect.
+* Your answers page and the logo in your footer now name the type of your business and its place: "AiProfile of De Gouden Korst, bakery in Amsterdam". AiProfile supplies these texts with your answers, in the language of your answers, so they can improve without a new plugin version. An answers page the plugin made gets the new title, only while its title is still one the plugin gave it; a title you changed stays, and the page's address never changes.
+* A short first sentence above your answers says what your business is and where ("De Gouden Korst is een bakkerij in Amsterdam.").
+
 = 1.4.0 =
 * The link in your footer is now the AiProfile logo, an image that comes with the plugin, on a small white label so it reads on light and dark footers. Search engines and screen readers read it as "Questions and answers about" your business, in the language of your answers. In your menu it stays the text "AiProfile", so with the plugin switched off nothing odd is left.
 * New answers pages are titled "AiProfile of" your business ("AiProfile van ..." on a Dutch site). An answers page the plugin made gets the new title once after the update, only when you never changed its title. Its address stays the same.
@@ -216,6 +221,9 @@ All cached answers, the plugin's settings and the "AiProfile" link in your foote
 * First version: shortcode that loads the answers with JavaScript.
 
 == Upgrade Notice ==
+
+= 1.4.1 =
+The question about linking to your AiProfile is now on the Connect screen, unticked until you choose it. Your answers page and footer logo name your type of business and place.
 
 = 1.4.0 =
 Our logo in your footer, the answers page titled "AiProfile of" your business, and an optional count of how often AI reads your page (off unless you switch it on).

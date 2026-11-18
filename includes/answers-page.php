@@ -190,11 +190,135 @@ function aiprofile_inside_upgrade_title_140( $settings ) {
 	$title = aiprofile_inside_answers_page_title( $lang, $name );
 	if ( $title !== $current ) {
 		aiprofile_inside_set_page_title( $page_id, $title );
+		// The last title the plugin set (since 1.4.1), so the title AiProfile
+		// sends can follow it (aiprofile_inside_retitle_page()).
+		$fresh              = aiprofile_inside_settings();
+		$fresh['title_set'] = $title;
+		update_option( AIPROFILE_INSIDE_SETTINGS_OPTION, $fresh, false );
 		if ( function_exists( 'aiprofile_inside_purge_page' ) ) {
 			aiprofile_inside_purge_page( $page_id );
 		}
 	}
 	return 'done';
+}
+
+/**
+ * The titles the plugin gave the answers page in 1.4.0: "AiProfile of <name>"
+ * in each of its languages and the site's translation.
+ *
+ * @param string $name The business name.
+ * @return string[]
+ */
+function aiprofile_inside_titles_140( $name ) {
+	$name = trim( wp_strip_all_tags( (string) $name ) );
+	if ( '' === $name ) {
+		return array();
+	}
+	$titles = array();
+	foreach ( aiprofile_inside_answers_page_titles() as $format ) {
+		$titles[] = sprintf( $format, $name );
+	}
+	$titles[] = aiprofile_inside_answers_page_title( aiprofile_inside_lang( '', '' ), $name );
+	return array_values( array_unique( $titles ) );
+}
+
+/**
+ * The page title and footer alt text AiProfile sent with the kept copy of the
+ * connected profile's answers (since 1.4.1), for Connect.
+ *
+ * @param string $key Profile key.
+ * @return array { pageTitle, footerAlt }, or an empty array.
+ */
+function aiprofile_inside_kept_texts( $key ) {
+	$key  = aiprofile_inside_normalize_key( $key );
+	$copy = '' !== $key ? get_transient( aiprofile_inside_cache_key( $key, aiprofile_inside_lang( '', '' ) ) . '_good' ) : false;
+	return is_array( $copy ) && ! empty( $copy['texts'] ) && is_array( $copy['texts'] ) ? $copy['texts'] : array();
+}
+
+/**
+ * Since 1.4.1 (AIP-703): give the answers page the title AiProfile sends
+ * ("AiProfile van <naam>, <soort> in <plaats>"). Only a page this plugin made
+ * (not adopted), and only while its title is still one the plugin gave it: a
+ * 1.3.x default, a 1.4.0 "AiProfile of <name>", or exactly the last title the
+ * plugin set (`title_set`), so a later change on AiProfile follows too. A
+ * title the owner changed stays. The slug never changes.
+ *
+ * @param array $settings Current settings.
+ * @return bool Whether the title changed.
+ */
+function aiprofile_inside_retitle_page( $settings ) {
+	$page_id = isset( $settings['page_id'] ) ? (int) $settings['page_id'] : 0;
+	$target  = isset( $settings['texts']['pageTitle'] ) ? trim( (string) $settings['texts']['pageTitle'] ) : '';
+	if ( '' === $target || empty( $settings['key'] ) || ! $page_id || ! empty( $settings['adopted'] ) ) {
+		return false;
+	}
+	$status = get_post_status( $page_id );
+	if ( ! $status || 'trash' === $status || 'page' !== get_post_type( $page_id ) ) {
+		return false;
+	}
+	$current = (string) get_post_field( 'post_title', $page_id, 'raw' );
+	if ( $current === $target ) {
+		return false;
+	}
+	$ours = isset( aiprofile_inside_old_page_titles()[ $current ] )
+		|| in_array( $current, aiprofile_inside_titles_140( isset( $settings['name'] ) ? $settings['name'] : '' ), true )
+		|| ( ! empty( $settings['title_set'] ) && $current === $settings['title_set'] );
+	if ( ! $ours ) {
+		return false;
+	}
+	aiprofile_inside_set_page_title( $page_id, $target );
+	$fresh              = aiprofile_inside_settings();
+	$fresh['title_set'] = $target;
+	update_option( AIPROFILE_INSIDE_SETTINGS_OPTION, $fresh, false );
+	if ( function_exists( 'aiprofile_inside_purge_page' ) ) {
+		aiprofile_inside_purge_page( $page_id );
+	}
+	return true;
+}
+
+/**
+ * Rename the answers page outside the page being rendered (since 1.4.1): a
+ * rename in the middle of a view would show the old H1 in this response, and
+ * a page cache would keep that copy. So on a visitor's request the rename
+ * waits for shutdown, and the response is kept out of page caches
+ * (DONOTCACHEPAGE); aiprofile_inside_retitle_page() purges the page after it.
+ * In the admin, WP-Cron or WP-CLI it runs at once.
+ */
+function aiprofile_inside_retitle_later() {
+	if ( aiprofile_inside_connecting() ) {
+		// Connect renames after its own final save (includes/admin.php).
+		return;
+	}
+	if ( is_admin() || wp_doing_cron() || ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+		aiprofile_inside_retitle_page( aiprofile_inside_settings() );
+		return;
+	}
+	if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+		define( 'DONOTCACHEPAGE', true );
+	}
+	if ( false === has_action( 'shutdown', 'aiprofile_inside_retitle_at_shutdown' ) ) {
+		add_action( 'shutdown', 'aiprofile_inside_retitle_at_shutdown', 20 );
+	}
+}
+
+/** The deferred rename, with the settings as they are by then. */
+function aiprofile_inside_retitle_at_shutdown() {
+	aiprofile_inside_retitle_page( aiprofile_inside_settings() );
+}
+
+/**
+ * Whether this request is Connect (since 1.4.1): its content request must not
+ * rename the page on its own, Connect does it after its final save.
+ *
+ * @param bool|null $set True or false to set, null to read.
+ * @return bool
+ */
+function aiprofile_inside_connecting( $set = null ) {
+	static $connecting = false;
+	if ( null !== $set ) {
+		$connecting = (bool) $set;
+	}
+	return $connecting;
 }
 
 /**
