@@ -21,7 +21,11 @@
  * updates, the question form, the AiProfile link, LocalBusiness structured
  * data, /llms.txt, and the check whether AI crawlers may read the site. Every
  * switch that sends more to AiProfile than the content request says so next
- * to it, and is off until the owner switches it on.
+ * to it, and is off until the owner switches it on; the one exception is
+ * instant updates, whose box on the Connect form starts ticked (since 1.4.2).
+ *
+ * Since 1.4.2 the screen also asks the owner to turn on WordPress's own
+ * automatic updates for this plugin. Only the owner's click does that.
  *
  * @package aiprofile-inside
  */
@@ -289,10 +293,11 @@ function aiprofile_inside_handle_connect() {
 	$settings         = aiprofile_inside_settings();
 	$settings['key']  = $pending['key'];
 	$settings['name'] = $pending['name'];
-	// The choices on the found screen: instant updates, (since 1.4.0) the
-	// visit reports and (since 1.4.1) the link to the AiProfile, all unticked
-	// by default. Connect with the link box on or off is the owner's answer,
-	// so the separate question after Connect is not shown (credit_asked).
+	// The choices on the found screen: instant updates (ticked by default
+	// since 1.4.2), (since 1.4.0) the visit reports and (since 1.4.1) the link
+	// to the AiProfile, both unticked by default. Connect with the link box on
+	// or off is the owner's answer, so the separate question after Connect is
+	// not shown (credit_asked).
 	$settings['instant']      = ! empty( $_POST['aiprofile_instant'] );
 	$settings['visits']       = ! empty( $_POST['aiprofile_visits'] );
 	$settings['credit']       = ! empty( $_POST['aiprofile_credit'] );
@@ -683,5 +688,117 @@ function aiprofile_inside_handle_robots() {
 	exit;
 }
 add_action( 'admin_post_aiprofile_inside_robots', 'aiprofile_inside_handle_robots' );
+
+/**
+ * The plugin's entry in WordPress's list of plugins that update by
+ * themselves (since 1.4.2): aiprofile-inside/aiprofile-inside.php.
+ *
+ * @return string
+ */
+function aiprofile_inside_plugin_file() {
+	return plugin_basename( AIPROFILE_INSIDE_FILE );
+}
+
+/**
+ * Whether WordPress's own automatic updates are on for this plugin.
+ *
+ * @return bool
+ */
+function aiprofile_inside_auto_update_on() {
+	return in_array( aiprofile_inside_plugin_file(), (array) get_site_option( 'auto_update_plugins', array() ), true );
+}
+
+/**
+ * Whether a filter forces automatic updates on or off for this plugin, the
+ * way the Plugins screen asks it: null when nothing forces them.
+ *
+ * @return bool|null
+ */
+function aiprofile_inside_auto_update_forced() {
+	$file = aiprofile_inside_plugin_file();
+	$item = (object) array(
+		'id'          => $file,
+		'slug'        => 'aiprofile-inside',
+		'plugin'      => $file,
+		'new_version' => '',
+		'url'         => '',
+		'package'     => '',
+	);
+	if ( function_exists( 'wp_is_auto_update_forced_for_item' ) ) {
+		return wp_is_auto_update_forced_for_item( 'plugin', null, $item );
+	}
+	// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core's own filter, read as core reads it.
+	return apply_filters( 'auto_update_plugin', null, $item );
+}
+
+/**
+ * Whether to ask the owner to turn on automatic updates (since 1.4.2): only
+ * on a single site (on multisite the setting is network-wide and belongs in
+ * network admin, never on a subsite's page), when WordPress allows them for
+ * plugins, they are not on yet, nothing forces them on or off, the owner did
+ * not say no, and this user may change them.
+ *
+ * @return bool
+ */
+function aiprofile_inside_can_ask_auto_update() {
+	if ( is_multisite() ) {
+		return false;
+	}
+	$settings = aiprofile_inside_settings();
+	if ( ! empty( $settings['auto_update_dismissed'] ) ) {
+		return false;
+	}
+	if ( defined( 'AUTOMATIC_UPDATER_DISABLED' ) && AUTOMATIC_UPDATER_DISABLED ) {
+		return false;
+	}
+	if ( ! function_exists( 'wp_is_auto_update_enabled_for_type' ) || ! wp_is_auto_update_enabled_for_type( 'plugin' ) ) {
+		return false;
+	}
+	if ( ! current_user_can( 'update_plugins' ) ) {
+		return false;
+	}
+	if ( aiprofile_inside_auto_update_on() ) {
+		return false;
+	}
+	return null === aiprofile_inside_auto_update_forced();
+}
+
+/**
+ * The automatic updates card (since 1.4.2): "Turn on automatic updates" adds
+ * this plugin to the auto_update_plugins site option, with the same option
+ * and value format as core's toggle on the Plugins screen (plugin basenames,
+ * deleted plugins dropped); "No thanks" hides the card for good. Never on
+ * multisite, where that option is network-wide.
+ */
+function aiprofile_inside_handle_auto_update() {
+	aiprofile_inside_require_admin();
+	check_admin_referer( 'aiprofile_inside_auto_update' );
+	$op   = isset( $_POST['aiprofile_op'] ) ? sanitize_key( wp_unslash( $_POST['aiprofile_op'] ) ) : '';
+	$args = array();
+	if ( 'dismiss' === $op ) {
+		$settings                          = aiprofile_inside_settings();
+		$settings['auto_update_dismissed'] = true;
+		update_option( AIPROFILE_INSIDE_SETTINGS_OPTION, $settings, false );
+	} elseif ( 'on' === $op ) {
+		if ( is_multisite() || ! current_user_can( 'update_plugins' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'aiprofile-inside' ), 403 );
+		}
+		if ( aiprofile_inside_can_ask_auto_update() ) {
+			if ( ! function_exists( 'get_plugins' ) ) {
+				require_once ABSPATH . 'wp-admin/includes/plugin.php';
+			}
+			$list   = (array) get_site_option( 'auto_update_plugins', array() );
+			$list[] = aiprofile_inside_plugin_file();
+			// As core does: drop entries of plugins that are no longer installed.
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core's own filter, applied as core's toggle applies it.
+			$installed = array_keys( apply_filters( 'all_plugins', get_plugins() ) );
+			update_site_option( 'auto_update_plugins', array_values( array_intersect( array_unique( $list ), $installed ) ) );
+			$args['done'] = 'auto_update_on';
+		}
+	}
+	wp_safe_redirect( aiprofile_inside_admin_url( $args ) );
+	exit;
+}
+add_action( 'admin_post_aiprofile_inside_auto_update', 'aiprofile_inside_handle_auto_update' );
 
 require_once __DIR__ . '/admin-screen.php';

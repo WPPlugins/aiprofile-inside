@@ -29,6 +29,7 @@ function aiprofile_inside_render_message() {
 		'footer_added'   => __( 'The link is now in your footer.', 'aiprofile-inside' ),
 		'footer_moved'   => __( 'Moved: the link is now in your footer, and no longer in your main menu.', 'aiprofile-inside' ),
 		'footer_removed' => __( 'The link is no longer in your footer.', 'aiprofile-inside' ),
+		'auto_update_on' => __( 'Automatic updates are on. New versions of AiProfile Inside now arrive by themselves.', 'aiprofile-inside' ),
 	);
 	if ( isset( $dones[ $done ] ) ) {
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html( $dones[ $done ] ) . '</p></div>';
@@ -196,16 +197,30 @@ function aiprofile_inside_site_host() {
 }
 
 /**
+ * Whether the instant updates box on the Connect form starts ticked (since
+ * 1.4.2): yes, unless the site was connected before and has a stored choice,
+ * which it then shows.
+ *
+ * @return bool
+ */
+function aiprofile_inside_connect_instant() {
+	$settings = aiprofile_inside_settings();
+	return array_key_exists( 'instant', $settings ) ? (bool) $settings['instant'] : true;
+}
+
+/**
  * The instant updates switch, the visits switch (since 1.4.0), the link to
  * the AiProfile (since 1.4.1) and the Connect button, inside a connect form.
  * The link box is unticked unless the owner switched the link on before
- * (wordpress.org guideline 10: a credit link is opt-in).
+ * (wordpress.org guideline 10: a credit link is opt-in). Since 1.4.2 the
+ * instant updates box starts ticked, and shows the stored choice when the
+ * site was connected before; the visits and link boxes stay as they were.
  */
 function aiprofile_inside_render_connect_fields() {
 	?>
 	<p>
 		<label>
-			<input type="checkbox" name="aiprofile_instant" value="1">
+			<input type="checkbox" name="aiprofile_instant" value="1" <?php checked( aiprofile_inside_connect_instant() ); ?>>
 			<strong><?php esc_html_e( 'Update this site automatically (recommended)', 'aiprofile-inside' ); ?></strong>
 		</label>
 	</p>
@@ -396,6 +411,11 @@ function aiprofile_inside_render_connected( $settings ) {
 	</div>
 
 	<?php
+	// Since 1.4.2, right after Connect and on every later visit, until the
+	// owner turns them on or says no.
+	if ( aiprofile_inside_can_ask_auto_update() ) {
+		aiprofile_inside_render_auto_update_ask();
+	}
 	if ( empty( $settings['credit_asked'] ) ) {
 		aiprofile_inside_render_credit_ask();
 	}
@@ -488,6 +508,28 @@ function aiprofile_inside_render_credit_ask() {
 			</p>
 			<p class="description"><?php esc_html_e( 'A small link "Powered by AiProfile" then appears above your answers. You can switch it off at any time below.', 'aiprofile-inside' ); ?></p>
 			<?php submit_button( __( 'Save', 'aiprofile-inside' ), 'secondary', 'submit', true ); ?>
+		</form>
+	</div>
+	<?php
+}
+
+/**
+ * Since 1.4.2: the request to turn on WordPress's own automatic updates for
+ * this plugin. Only the owner's click turns them on
+ * (aiprofile_inside_handle_auto_update()); "No thanks" hides the card.
+ */
+function aiprofile_inside_render_auto_update_ask() {
+	?>
+	<div class="card" id="aiprofile-auto-update" style="max-width:640px;border-left:4px solid #2E5A8F">
+		<h2><?php esc_html_e( 'Automatic updates', 'aiprofile-inside' ); ?></h2>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="aiprofile_inside_auto_update">
+			<?php wp_nonce_field( 'aiprofile_inside_auto_update' ); ?>
+			<p>
+				<button type="submit" class="button button-primary" name="aiprofile_op" value="on"><?php esc_html_e( 'Turn on automatic updates', 'aiprofile-inside' ); ?></button>
+				<button type="submit" class="button button-link" name="aiprofile_op" value="dismiss" style="margin-left:12px"><?php esc_html_e( 'No thanks', 'aiprofile-inside' ); ?></button>
+			</p>
+			<p class="description"><?php esc_html_e( 'New versions of AiProfile Inside then arrive by themselves.', 'aiprofile-inside' ); ?></p>
 		</form>
 	</div>
 	<?php

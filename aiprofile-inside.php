@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.4.1
+ * Version:           1.4.2
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -101,13 +101,20 @@
  * X-AiProfile-Texts header: "AiProfile van <naam>, <soort> in <plaats>"),
  * kept in the settings; our page follows a new title while its title is still
  * one the plugin gave it (aiprofile_inside_retitle_page()).
+ *
+ * Since 1.4.2: "Update this site automatically" starts ticked on the Connect
+ * screen (a site connected before shows its stored choice), and the settings
+ * screen asks the owner to turn on WordPress's own automatic updates for this
+ * plugin. Only the owner's click adds it to auto_update_plugins; the card is
+ * hidden when they are on, forced or disabled, and "No thanks" hides it
+ * (includes/admin.php, includes/admin-screen.php).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.4.1' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.4.2' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */
@@ -157,7 +164,7 @@ function aiprofile_inside_settings() {
  */
 function aiprofile_inside_option( $name ) {
 	$defaults = array(
-		'instant'    => false, // Register the site for pings (sends the site address and a key).
+		'instant'    => false, // Register the site for pings (sends the site address and a key). Ticked on the Connect form since 1.4.2.
 		'questions'  => false, // The question form under the answers.
 		'schema'     => 'faq', // LocalBusiness JSON-LD: off, faq (the answers page) or site.
 		'llms'       => false, // Serve /llms.txt.
