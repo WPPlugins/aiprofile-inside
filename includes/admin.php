@@ -20,10 +20,11 @@
  * Once connected, the same screen holds the settings (since 1.2.0): instant
  * updates, the question form, the AiProfile link, LocalBusiness structured
  * data, /llms.txt, the check whether AI crawlers may read the site, and
- * (since 1.5.0) the AI assistant on the site, off until the owner ticks it. Every
- * switch that sends more to AiProfile than the content request says so next
- * to it, and is off until the owner switches it on; the one exception is
- * instant updates, whose box on the Connect form starts ticked (since 1.4.2).
+ * (since 1.5.0) the AI assistant on the site, off until the owner ticks it
+ * (since 1.5.1 also on the Connect form, unticked). Every switch that sends
+ * more to AiProfile than the content request says so next to it, and is off
+ * until the owner switches it on; the one exception is instant updates, whose
+ * box on the Connect form starts ticked (since 1.4.2).
  *
  * Since 1.4.2 the screen also asks the owner to turn on WordPress's own
  * automatic updates for this plugin. Only the owner's click does that.
@@ -292,16 +293,22 @@ function aiprofile_inside_handle_connect() {
 		exit;
 	}
 	$settings         = aiprofile_inside_settings();
+	// What visitors saw of the assistant before this Connect, so the switch-on
+	// (or off) below goes exactly as a save of the settings does.
+	$assistant_before = aiprofile_inside_assistant_snapshot();
 	$settings['key']  = $pending['key'];
 	$settings['name'] = $pending['name'];
 	// The choices on the found screen: instant updates (ticked by default
-	// since 1.4.2), (since 1.4.0) the visit reports and (since 1.4.1) the link
-	// to the AiProfile, both unticked by default. Connect with the link box on
-	// or off is the owner's answer, so the separate question after Connect is
-	// not shown (credit_asked).
+	// since 1.4.2), (since 1.4.0) the visit reports, (since 1.4.1) the link
+	// to the AiProfile and (since 1.5.1) the AI assistant, the last three
+	// unticked by default. Connect with the link box on or off is the owner's
+	// answer, so the separate question after Connect is not shown
+	// (credit_asked). The assistant's corner, offset, privacy page and its own
+	// "Powered by AiProfile" are not on this form and stay as they are.
 	$settings['instant']      = ! empty( $_POST['aiprofile_instant'] );
 	$settings['visits']       = ! empty( $_POST['aiprofile_visits'] );
 	$settings['credit']       = ! empty( $_POST['aiprofile_credit'] );
+	$settings['assistant']    = ! empty( $_POST['aiprofile_assistant'] );
 	$settings['credit_asked'] = true;
 	// Stored before the first content request below, so that request already
 	// reports the owner's choice to AiProfile (X-AiProfile-Credit, 1.3.5).
@@ -366,9 +373,26 @@ function aiprofile_inside_handle_connect() {
 	// (old and new, all languages; the last good copies stay) and the page cache.
 	aiprofile_inside_clear_fresh_cache();
 	aiprofile_inside_purge_block_pages();
+	// The assistant follows its box as on the settings screen (since 1.5.1):
+	// the hourly status check, AiProfile's status and the key once the link is
+	// confirmed (else a few seconds after the hello ping), a new key when it
+	// went off, and a purge of the page caches when what visitors see changed.
+	// Switched off here: the new key goes out first, while the link is still
+	// confirmed. Registering again (below) clears that confirmation until the
+	// hello ping, and nothing would send the key afterwards, so AiProfile
+	// would keep accepting the old tickets in cached pages for up to 8 days.
+	// AiProfile keeps the key when the site registers again.
+	$assistant_went_off = ! empty( $assistant_before['on'] ) && ! aiprofile_inside_assistant_on();
+	if ( $assistant_went_off ) {
+		aiprofile_inside_assistant_sync( $assistant_before );
+	}
 	// Register (again: the profile may be another one) only when the owner
-	// asked for instant updates or the question form.
+	// asked for instant updates, the question form, the visit reports or the
+	// AI assistant.
 	aiprofile_inside_sync_link( true );
+	if ( ! $assistant_went_off ) {
+		aiprofile_inside_assistant_sync( $assistant_before );
+	}
 	wp_safe_redirect( aiprofile_inside_admin_url( array( 'connected' => 1 ) ) );
 	exit;
 }

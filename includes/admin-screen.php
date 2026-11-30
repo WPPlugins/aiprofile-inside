@@ -209,12 +209,30 @@ function aiprofile_inside_connect_instant() {
 }
 
 /**
- * The instant updates switch, the visits switch (since 1.4.0), the link to
- * the AiProfile (since 1.4.1) and the Connect button, inside a connect form.
- * The link box is unticked unless the owner switched the link on before
- * (wordpress.org guideline 10: a credit link is opt-in). Since 1.4.2 the
- * instant updates box starts ticked, and shows the stored choice when the
- * site was connected before; the visits and link boxes stay as they were.
+ * Whether the AI assistant box on the Connect form starts ticked (since
+ * 1.5.1): no, unless the site was connected before and has a stored choice,
+ * which it then shows. Unticked, unlike instant updates: the assistant runs
+ * in every visitor's browser and sends from there to AiProfile, so it waits
+ * for the owner's own tick (wordpress.org guideline 7: opt-in, and the
+ * readme's promise "off by default").
+ *
+ * @return bool
+ */
+function aiprofile_inside_connect_assistant() {
+	$settings = aiprofile_inside_settings();
+	return array_key_exists( 'assistant', $settings ) ? (bool) $settings['assistant'] : false;
+}
+
+/**
+ * The instant updates switch, the visits switch (since 1.4.0), the AI
+ * assistant switch (since 1.5.1), the link to the AiProfile (since 1.4.1)
+ * and the Connect button, inside a connect form. The link box is unticked
+ * unless the owner switched the link on before (wordpress.org guideline 10:
+ * a credit link is opt-in). Since 1.4.2 the instant updates box starts
+ * ticked, and shows the stored choice when the site was connected before;
+ * the visits, assistant and link boxes stay unticked unless switched on
+ * before. The assistant's corner, distance from the bottom, privacy page and
+ * its own "Powered by AiProfile" stay on the settings screen only.
  */
 function aiprofile_inside_render_connect_fields() {
 	?>
@@ -232,6 +250,13 @@ function aiprofile_inside_render_connect_fields() {
 		</label>
 	</p>
 	<p class="description" style="margin:-6px 0 14px 24px"><?php aiprofile_inside_visits_help(); ?></p>
+	<p>
+		<label>
+			<input type="checkbox" name="aiprofile_assistant" value="1" <?php checked( aiprofile_inside_connect_assistant() ); ?>>
+			<strong><?php esc_html_e( 'Show the AI assistant on my site', 'aiprofile-inside' ); ?></strong>
+		</label>
+	</p>
+	<p class="description" style="margin:-6px 0 14px 24px"><?php aiprofile_inside_assistant_help(); ?></p>
 	<p>
 		<label>
 			<input type="checkbox" name="aiprofile_credit" value="1" <?php checked( (bool) aiprofile_inside_option( 'credit' ) ); ?>>

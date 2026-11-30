@@ -170,6 +170,21 @@
       return false;
     }
   }
+  var SITE_KEY = /^[A-Za-z0-9_-]{24,64}$/;
+  function siteConfigUrl(siteKey, raw, scriptSrc) {
+    if (!SITE_KEY.test(siteKey)) return null;
+    const script = scriptSrc ? cleanUrl(scriptSrc) : null;
+    return new URL(cleanUrl(raw.api) || script || DEFAULT_API).origin + "/api/v1/assistant/site?key=" + siteKey;
+  }
+  function mergeSiteConfig(tag, server) {
+    const s = server;
+    if (!s || typeof s.ticket !== "string" || !s.ticket) return null;
+    const out = { name: s.name, lang: s.lang, position: s.position };
+    for (const k in tag) if (tag[k] !== void 0) out[k] = tag[k];
+    out.theme = Object.assign({}, s.theme, tag.theme);
+    out.ticket = s.ticket;
+    return out;
+  }
   function readRawConfig(doc, script) {
     const block = doc.querySelector(CONFIG_SELECTOR);
     if (block && block.textContent) {
@@ -183,6 +198,7 @@
     if (!script) return { raw: {}, fromBlock: false };
     const d = script.dataset;
     return {
+      siteKey: d.aiprofileSite,
       raw: {
         ticket: d.ticket,
         ticketUrl: d.ticketUrl,
@@ -266,9 +282,10 @@
     let gone = false;
     let panelScript = null;
     let host = null;
+    let doOpen = null;
     const api = Object.freeze({
       version: "1",
-      open: () => open(),
+      open: () => doOpen && doOpen(),
       close: () => {
         wantOpen = false;
         if (handle) handle.close();
@@ -285,113 +302,127 @@
       return;
     }
     const found = readRawConfig(document, script);
-    const config = normalizeConfig(found.raw, {
-      fromBlock: found.fromBlock,
-      pageHref: location.href,
-      scriptSrc: script ? script.src : void 0,
-      pageLang: document.documentElement.getAttribute("lang") || void 0,
-      browserLang: typeof navigator !== "undefined" ? navigator.language : void 0,
-      nonce: script ? script.nonce || script.getAttribute("nonce") || "" : "",
-      panelHash: "c09671b8bd36"
-    });
-    if (!config) return;
-    const cfg = config;
-    const copy = LAUNCHER_COPY[uiLang(cfg.lang)];
-    const launcher2 = h("button", {
-      type: "button",
-      class: "launcher pill",
-      "aria-haspopup": "dialog"
-    });
-    function setExpanded(on) {
-      launcher2.setAttribute("aria-expanded", on ? "true" : "false");
-      launcher2.setAttribute("aria-label", on ? copy.close : copy.open(cfg.name));
-    }
-    setExpanded(false);
-    const chat = icon(ICON_CHAT);
-    chat.setAttribute("class", "i-chat");
-    const cross = icon(ICON_CLOSE);
-    cross.setAttribute("class", "i-close");
-    launcher2.appendChild(chat);
-    launcher2.appendChild(cross);
-    launcher2.appendChild(h("span", { class: "label", "aria-hidden": "true" }, [copy.pill]));
-    function remove() {
-      gone = true;
-      wantOpen = false;
-      handle = null;
-      if (host && host.parentNode) host.parentNode.removeChild(host);
-    }
-    function mount(fn) {
-      if (handle || gone || !host) return;
-      handle = fn({
-        host,
-        root: host.shadowRoot,
-        config: cfg,
-        launcher: launcher2,
-        onClosed: () => {
+    const scriptSrc = script ? script.src : void 0;
+    const nonce = script ? script.nonce || script.getAttribute("nonce") || "" : "";
+    if (found.siteKey) {
+      const url = siteConfigUrl(found.siteKey, found.raw, scriptSrc);
+      if (!url) return;
+      fetch(url, { credentials: "omit" }).then((r) => r.ok ? r.json() : null).then((server) => {
+        const raw = mergeSiteConfig(found.raw, server);
+        if (raw) start(raw, false);
+      }).catch(() => {
+      });
+    } else start(found.raw, found.fromBlock);
+    function start(raw, fromBlock) {
+      const config = normalizeConfig(raw, {
+        fromBlock,
+        pageHref: location.href,
+        scriptSrc,
+        pageLang: document.documentElement.getAttribute("lang") || void 0,
+        browserLang: typeof navigator !== "undefined" ? navigator.language : void 0,
+        nonce,
+        panelHash: "c09671b8bd36"
+      });
+      if (!config) return;
+      const cfg = config;
+      const copy = LAUNCHER_COPY[uiLang(cfg.lang)];
+      const launcher2 = h("button", {
+        type: "button",
+        class: "launcher pill",
+        "aria-haspopup": "dialog"
+      });
+      function setExpanded(on) {
+        launcher2.setAttribute("aria-expanded", on ? "true" : "false");
+        launcher2.setAttribute("aria-label", on ? copy.close : copy.open(cfg.name));
+      }
+      setExpanded(false);
+      const chat = icon(ICON_CHAT);
+      chat.setAttribute("class", "i-chat");
+      const cross = icon(ICON_CLOSE);
+      cross.setAttribute("class", "i-close");
+      launcher2.appendChild(chat);
+      launcher2.appendChild(cross);
+      launcher2.appendChild(h("span", { class: "label", "aria-hidden": "true" }, [copy.pill]));
+      function remove() {
+        gone = true;
+        wantOpen = false;
+        handle = null;
+        if (host && host.parentNode) host.parentNode.removeChild(host);
+      }
+      function mount(fn) {
+        if (handle || gone || !host) return;
+        handle = fn({
+          host,
+          root: host.shadowRoot,
+          config: cfg,
+          launcher: launcher2,
+          onClosed: () => {
+            wantOpen = false;
+            setExpanded(false);
+          },
+          onUnavailable: remove
+        });
+        if (wantOpen) handle.open();
+      }
+      function loadPanel() {
+        if (panelScript || gone) return;
+        const s = document.createElement("script");
+        s.src = cfg.panelUrl;
+        s.async = true;
+        if (cfg.nonce) s.nonce = cfg.nonce;
+        s.addEventListener(PANEL_EVENT, (e) => {
+          const fn = e.detail;
+          if (typeof fn === "function") mount(fn);
+        });
+        s.addEventListener("error", () => {
+          panelScript = null;
           wantOpen = false;
           setExpanded(false);
-        },
-        onUnavailable: remove
-      });
-      if (wantOpen) handle.open();
-    }
-    function loadPanel() {
-      if (panelScript || gone) return;
-      const s = document.createElement("script");
-      s.src = cfg.panelUrl;
-      s.async = true;
-      if (cfg.nonce) s.nonce = cfg.nonce;
-      s.addEventListener(PANEL_EVENT, (e) => {
-        const fn = e.detail;
-        if (typeof fn === "function") mount(fn);
-      });
-      s.addEventListener("error", () => {
-        panelScript = null;
-        wantOpen = false;
-        setExpanded(false);
-        if (s.parentNode) s.parentNode.removeChild(s);
-      });
-      panelScript = s;
-      (document.head || document.documentElement).appendChild(s);
-    }
-    function open() {
-      if (gone || !host) return;
-      wantOpen = true;
-      launcher2.classList.remove("pill");
-      setExpanded(true);
-      if (handle) handle.open();
-      else loadPanel();
-    }
-    launcher2.addEventListener("click", () => {
-      if (launcher2.getAttribute("aria-expanded") === "true" && handle) handle.close();
-      else open();
-    });
-    launcher2.addEventListener("pointerenter", loadPanel);
-    launcher2.addEventListener("focus", loadPanel);
-    function draw() {
-      if (host || gone) return;
-      const el = document.createElement("aiprofile-assistant");
-      el.setAttribute("data-position", cfg.position);
-      const root = el.attachShadow({ mode: "open" });
-      for (const type of ISOLATED) root.addEventListener(type, (e) => e.stopPropagation());
-      addStyles(root, LOADER_CSS, cfg.nonce);
-      applyTheme(el, cfg.theme);
-      el.style.setProperty("--aip-offset", cfg.offset + "px");
-      root.appendChild(launcher2);
-      host = el;
-      document.body.appendChild(el);
-      setTimeout(() => launcher2.classList.remove("pill"), PILL_MS);
-      if (cfg.ticket)
-        sendEvent(cfg.api, cfg.firstParty, {
-          event: "launcher_shown",
-          ticket: cfg.ticket,
-          lang: cfg.lang,
-          // Only the first segment ("/blog" of "/blog/my-post"): a full path
-          // can carry a name or an id, and this runs on every page view.
-          pagePath: "/" + location.pathname.split("/")[1]
+          if (s.parentNode) s.parentNode.removeChild(s);
         });
+        panelScript = s;
+        (document.head || document.documentElement).appendChild(s);
+      }
+      doOpen = open;
+      function open() {
+        if (gone || !host) return;
+        wantOpen = true;
+        launcher2.classList.remove("pill");
+        setExpanded(true);
+        if (handle) handle.open();
+        else loadPanel();
+      }
+      launcher2.addEventListener("click", () => {
+        if (launcher2.getAttribute("aria-expanded") === "true" && handle) handle.close();
+        else open();
+      });
+      launcher2.addEventListener("pointerenter", loadPanel);
+      launcher2.addEventListener("focus", loadPanel);
+      function draw() {
+        if (host || gone) return;
+        const el = document.createElement("aiprofile-assistant");
+        el.setAttribute("data-position", cfg.position);
+        const root = el.attachShadow({ mode: "open" });
+        for (const type of ISOLATED) root.addEventListener(type, (e) => e.stopPropagation());
+        addStyles(root, LOADER_CSS, cfg.nonce);
+        applyTheme(el, cfg.theme);
+        el.style.setProperty("--aip-offset", cfg.offset + "px");
+        root.appendChild(launcher2);
+        host = el;
+        document.body.appendChild(el);
+        setTimeout(() => launcher2.classList.remove("pill"), PILL_MS);
+        if (cfg.ticket)
+          sendEvent(cfg.api, cfg.firstParty, {
+            event: "launcher_shown",
+            ticket: cfg.ticket,
+            lang: cfg.lang,
+            // Only the first segment ("/blog" of "/blog/my-post"): a full path
+            // can carry a name or an id, and this runs on every page view.
+            pagePath: "/" + location.pathname.split("/")[1]
+          });
+      }
+      if (document.body) draw();
+      else document.addEventListener("DOMContentLoaded", draw);
     }
-    if (document.body) draw();
-    else document.addEventListener("DOMContentLoaded", draw);
   })();
 })();

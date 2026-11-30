@@ -1015,6 +1015,14 @@ function aiprofile_inside_assistant_status_text() {
 	}
 }
 
+/**
+ * The explanation under "Show the AI assistant on my site", on the settings
+ * screen and (since 1.5.1) on the Connect form: one text in both places.
+ */
+function aiprofile_inside_assistant_help() {
+	esc_html_e( 'A chat button in a corner of every page of your site. Visitors ask their question and get an answer from what you confirmed on AiProfile, from your own website and from your Google listing; what you confirmed always comes first. When the assistant does not know, it says so and asks for a name and a phone number or email address, which AiProfile mails to you. The button comes with the plugin. While it shows, your visitors\' browsers tell AiProfile about each page view (the language of the page and the first part of its address, no cookie and no identifier) and send it the questions asked in the chat. Like any browser request, these carry the visitor\'s IP address and user agent (the browser name); AiProfile keeps only a salted hash of the IP address, to limit abuse. This also sends your site\'s address and a secret key to AiProfile once, as above.', 'aiprofile-inside' );
+}
+
 /** The section "AI assistant on your site" inside the settings form. */
 function aiprofile_inside_render_assistant_setting() {
 	aiprofile_inside_assistant_refresh_for_screen();
@@ -1027,7 +1035,7 @@ function aiprofile_inside_render_assistant_setting() {
 	?>
 	<h3><?php esc_html_e( 'AI assistant on your site', 'aiprofile-inside' ); ?></h3>
 	<p><label><input type="checkbox" name="aiprofile_assistant" value="1" <?php checked( aiprofile_inside_assistant_on() ); ?>> <?php esc_html_e( 'Show the AI assistant on my site', 'aiprofile-inside' ); ?></label></p>
-	<p class="description"><?php esc_html_e( 'A chat button in a corner of every page of your site. Visitors ask their question and get an answer from what you confirmed on AiProfile, from your own website and from your Google listing; what you confirmed always comes first. When the assistant does not know, it says so and asks for a name and a phone number or email address, which AiProfile mails to you. The button comes with the plugin; the questions go from your visitors\' browsers to AiProfile. This also sends your site\'s address and a secret key to AiProfile once, as above.', 'aiprofile-inside' ); ?></p>
+	<p class="description"><?php aiprofile_inside_assistant_help(); ?></p>
 	<?php if ( '' !== $line ) : ?>
 		<p><em><?php echo esc_html( $line ); ?></em>
 		<?php if ( $no_pro ) : ?>
