@@ -193,6 +193,56 @@ function aiprofile_inside_purge_block_pages() {
 }
 
 /**
+ * Purge the whole page cache of every cache plugin we know (since 1.5.0):
+ * the AI assistant's button is on every page, so switching it on or off, or
+ * AiProfile turning it on or off, must reach every cached page. Each call is
+ * guarded, so nothing happens when that plugin is not installed:
+ *
+ * - WP-Optimize: wpo_cache_flush().
+ * - LiteSpeed Cache: the action litespeed_purge_all.
+ * - WP Rocket: rocket_clean_domain().
+ * - W3 Total Cache: w3tc_flush_all().
+ * - WP Super Cache: wp_cache_clear_cache().
+ * - WP Fastest Cache: wpfc_clear_all_cache().
+ * - SiteGround Optimizer: sg_cachepress_purge_everything(), or on old
+ *   versions sg_cachepress_purge_cache() without an address.
+ * - Breeze: the action breeze_clear_all_cache.
+ *
+ * Batcache (WordPress.com) has no call for everything; its pages expire by
+ * themselves within minutes.
+ */
+function aiprofile_inside_purge_all_pages() {
+	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- the cache plugins' own purge hooks.
+	if ( function_exists( 'wpo_cache_flush' ) ) {
+		wpo_cache_flush();
+	}
+	if ( has_action( 'litespeed_purge_all' ) ) {
+		do_action( 'litespeed_purge_all' );
+	}
+	if ( function_exists( 'rocket_clean_domain' ) ) {
+		rocket_clean_domain();
+	}
+	if ( function_exists( 'w3tc_flush_all' ) ) {
+		w3tc_flush_all();
+	}
+	if ( function_exists( 'wp_cache_clear_cache' ) ) {
+		wp_cache_clear_cache();
+	}
+	if ( function_exists( 'wpfc_clear_all_cache' ) ) {
+		wpfc_clear_all_cache();
+	}
+	if ( function_exists( 'sg_cachepress_purge_everything' ) ) {
+		sg_cachepress_purge_everything();
+	} elseif ( function_exists( 'sg_cachepress_purge_cache' ) ) {
+		sg_cachepress_purge_cache();
+	}
+	if ( class_exists( 'Breeze_PurgeCache' ) && has_action( 'breeze_clear_all_cache' ) ) {
+		do_action( 'breeze_clear_all_cache' );
+	}
+	// phpcs:enable
+}
+
+/**
  * The fingerprint of a copy of the answers: its HTML and its JSON-LD.
  *
  * @param array $payload { html, jsonld }.

@@ -587,6 +587,8 @@ function aiprofile_inside_render_settings() {
 				<p><em><?php echo esc_html( $status ); ?></em></p>
 			<?php endif; ?>
 
+			<?php aiprofile_inside_render_assistant_setting(); ?>
+
 			<h3><?php esc_html_e( 'Link to your AiProfile', 'aiprofile-inside' ); ?></h3>
 			<p><label><input type="checkbox" name="aiprofile_credit" value="1" <?php checked( (bool) aiprofile_inside_option( 'credit' ) ); ?>> <?php esc_html_e( 'Yes, link to my AiProfile (recommended)', 'aiprofile-inside' ); ?></label></p>
 			<p class="description"><?php aiprofile_inside_credit_help(); ?></p>

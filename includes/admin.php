@@ -19,7 +19,8 @@
  *
  * Once connected, the same screen holds the settings (since 1.2.0): instant
  * updates, the question form, the AiProfile link, LocalBusiness structured
- * data, /llms.txt, and the check whether AI crawlers may read the site. Every
+ * data, /llms.txt, the check whether AI crawlers may read the site, and
+ * (since 1.5.0) the AI assistant on the site, off until the owner ticks it. Every
  * switch that sends more to AiProfile than the content request says so next
  * to it, and is off until the owner switches it on; the one exception is
  * instant updates, whose box on the Connect form starts ticked (since 1.4.2).
@@ -375,8 +376,8 @@ add_action( 'admin_post_aiprofile_inside_connect', 'aiprofile_inside_handle_conn
 
 /**
  * Bring the link with AiProfile in line with the switches: register when
- * instant updates, the question form or the visit reports are on, forget it
- * when all three are off.
+ * instant updates, the question form, the visit reports or (since 1.5.0) the
+ * AI assistant are on, forget it when all four are off.
  *
  * @param bool $again Register even when already registered (another profile).
  */
@@ -397,7 +398,8 @@ function aiprofile_inside_sync_link( $again = false ) {
 function aiprofile_inside_handle_settings() {
 	aiprofile_inside_require_admin();
 	check_admin_referer( 'aiprofile_inside_settings' );
-	$settings = aiprofile_inside_settings();
+	$settings         = aiprofile_inside_settings();
+	$assistant_before = aiprofile_inside_assistant_snapshot();
 	$settings['instant']    = ! empty( $_POST['aiprofile_instant'] );
 	$settings['questions']  = ! empty( $_POST['aiprofile_questions'] );
 	$settings['credit']     = ! empty( $_POST['aiprofile_credit'] );
@@ -407,6 +409,9 @@ function aiprofile_inside_handle_settings() {
 	$schema                 = isset( $_POST['aiprofile_schema'] ) ? sanitize_key( wp_unslash( $_POST['aiprofile_schema'] ) ) : 'faq';
 	$settings['schema']       = in_array( $schema, array( 'off', 'faq', 'site' ), true ) ? $schema : 'faq';
 	$settings['credit_asked'] = true;
+	// The AI assistant (since 1.5.0): the switch, the corner, the offset, the
+	// privacy page and its own "Powered by AiProfile" (includes/assistant.php).
+	$settings = aiprofile_inside_assistant_read_form( $settings );
 	// The page layout (since 1.3.6): only a change of the box counts, so a
 	// save leaves the plugin's own choice (auto) alone.
 	if ( isset( $_POST['aiprofile_layout_shown'] ) ) {
@@ -423,6 +428,10 @@ function aiprofile_inside_handle_settings() {
 	}
 
 	aiprofile_inside_sync_link();
+	// The assistant follows its switch: a new key when it went off (old
+	// tickets in cached pages stop working), AiProfile's status now when it is
+	// on, and a purge of the page caches when what visitors see changed.
+	aiprofile_inside_assistant_sync( $assistant_before );
 	// The page shows the link, the form or neither from now on.
 	aiprofile_inside_clear_fresh_cache();
 	aiprofile_inside_purge_block_pages();

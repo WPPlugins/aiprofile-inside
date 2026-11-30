@@ -75,12 +75,13 @@ function aiprofile_inside_bust() {
 }
 
 /**
- * Does the site need the link: instant updates, the question form or (since
- * 1.4.0) the visit reports on? The reports carry the secret, so only this
- * site can send them (includes/visits.php).
+ * Does the site need the link: instant updates, the question form, (since
+ * 1.4.0) the visit reports or (since 1.5.0) the AI assistant on? The reports
+ * carry the secret, so only this site can send them (includes/visits.php);
+ * the assistant's status and key go with it too (includes/assistant.php).
  */
 function aiprofile_inside_wants_link() {
-	return (bool) aiprofile_inside_option( 'instant' ) || (bool) aiprofile_inside_option( 'questions' ) || (bool) aiprofile_inside_option( 'visits' );
+	return (bool) aiprofile_inside_option( 'instant' ) || (bool) aiprofile_inside_option( 'questions' ) || (bool) aiprofile_inside_option( 'visits' ) || (bool) aiprofile_inside_option( 'assistant' );
 }
 
 /** Is the link confirmed by AiProfile's hello ping? */
@@ -155,7 +156,9 @@ function aiprofile_inside_register_site() {
 
 /**
  * Forget the registration, here and at AiProfile. Called when the owner
- * switches both instant updates and the question form off, and on uninstall.
+ * switches every setting that needs it off, and on uninstall. The AI
+ * assistant's key pair (since 1.5.0) is kept in the same option and goes with
+ * it.
  */
 function aiprofile_inside_unregister_site() {
 	$site   = aiprofile_inside_site();
@@ -254,6 +257,11 @@ function aiprofile_inside_handle_ping( $request ) {
 				'error'       => null,
 			)
 		);
+		/**
+		 * AiProfile confirmed the site (since 1.5.0): the AI assistant then
+		 * registers its key soon after (includes/assistant.php).
+		 */
+		do_action( 'aiprofile_inside_site_verified' );
 		return new WP_REST_Response( array( 'ok' => true ), 200 );
 	}
 

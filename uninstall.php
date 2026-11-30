@@ -9,8 +9,9 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-// When the site was linked for instant updates or the question form, tell
-// AiProfile to forget it, so no more pings are sent here.
+// When the site was linked (instant updates, the question form, the visit
+// reports or the AI assistant), tell AiProfile to forget it, so no more pings
+// are sent here and the assistant's public key goes with the registration.
 $aiprofile_inside_site = get_option( 'aiprofile_inside_site', array() );
 if ( is_array( $aiprofile_inside_site ) && ! empty( $aiprofile_inside_site['secret'] ) ) {
 	$aiprofile_inside_origin = defined( 'AIPROFILE_INSIDE_ORIGIN' ) ? AIPROFILE_INSIDE_ORIGIN : 'https://www.aiprofile.com';
@@ -61,6 +62,13 @@ delete_option( 'aiprofile_inside_visit_lock' );
 wp_clear_scheduled_hook( 'aiprofile_inside_flush_visits' );
 // The twice-daily check for new answers (since 1.3.2).
 wp_clear_scheduled_hook( 'aiprofile_inside_refresh' );
+// The AI assistant (since 1.5.0): AiProfile's last status, today's ticket and
+// the status checks. Its key pair lived in aiprofile_inside_site, deleted
+// above.
+delete_option( 'aiprofile_inside_assistant_status' );
+delete_option( 'aiprofile_inside_assistant_ticket' );
+wp_clear_scheduled_hook( 'aiprofile_inside_assistant_status' );
+wp_clear_scheduled_hook( 'aiprofile_inside_assistant_status_soon' );
 // The page with the answers stays: it is the owner's content now.
 
 // Leftovers in the options table (keys dropped from the bounded list above,

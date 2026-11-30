@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.4.2
+ * Version:           1.5.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -17,7 +17,9 @@
  * AiProfile API on the server and prints it into the page, so the answers are
  * in the page's own HTML: AI crawlers that do not run JavaScript (GPTBot,
  * ClaudeBot, PerplexityBot) read them on the owner's domain. No script from
- * AiProfile is loaded in the visitor's browser.
+ * AiProfile is loaded in the visitor's browser (since 1.5.0 the one
+ * exception is the AI assistant, when the owner switches it on: its script
+ * comes with the plugin, see includes/assistant.php).
  *
  * Setup: after activation, Settings, AiProfile asks for one thing, the
  * owner's AiProfile link. "Connect" makes a page with the answers and puts a
@@ -108,13 +110,22 @@
  * plugin. Only the owner's click adds it to auto_update_plugins; the card is
  * hidden when they are on, forced or disabled, and "No thanks" hides it
  * (includes/admin.php, includes/admin-screen.php).
+ *
+ * Since 1.5.0: the AI assistant on the owner's own site, off until the owner
+ * ticks it and shown only when AiProfile says the site may have it (Pro, the
+ * business's own website). A chat button on every public page answers
+ * visitors from the answers the business confirmed. The plugin keeps an
+ * Ed25519 key, registers its public key with AiProfile and signs a daily
+ * ticket for the page; the widget's two scripts come with the plugin
+ * (assets/assistant.js, assets/assistant-panel.js), built from the AiProfile
+ * source and not minified (includes/assistant.php).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.4.2' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.5.0' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */
@@ -159,7 +170,7 @@ function aiprofile_inside_settings() {
  * the content request, or that changes the site beyond the answers page, is
  * off until the owner switches it on.
  *
- * @param string $name instant, questions, schema, llms, credit, robots_fix, layout or visits.
+ * @param string $name instant, questions, schema, llms, credit, robots_fix, layout, visits or assistant*.
  * @return mixed
  */
 function aiprofile_inside_option( $name ) {
@@ -172,6 +183,12 @@ function aiprofile_inside_option( $name ) {
 		'robots_fix' => false, // Let AI crawlers in through the virtual robots.txt.
 		'layout'     => 'auto', // The answers page's layout: auto, plugin or theme (includes/layout.php).
 		'visits'     => false, // Report each view of the answers page to AiProfile (includes/visits.php, 1.4.0).
+		// The AI assistant on the owner's site (includes/assistant.php, 1.5.0).
+		'assistant'             => false, // Off by default, also after an update from 1.4.x.
+		'assistant_position'    => 'right', // right or left.
+		'assistant_offset'      => 20, // Bottom offset in px, 0 to 200.
+		'assistant_privacy_url' => '', // '' means WordPress's own privacy page.
+		'assistant_credit'      => false, // "Powered by AiProfile" under the chat (wordpress.org guideline 10: opt-in).
 	);
 	$s = aiprofile_inside_settings();
 	return array_key_exists( $name, $s ) ? $s[ $name ] : ( isset( $defaults[ $name ] ) ? $defaults[ $name ] : null );
@@ -1066,6 +1083,7 @@ require_once __DIR__ . '/includes/page-cache.php';
 require_once __DIR__ . '/includes/answers-page.php';
 require_once __DIR__ . '/includes/layout.php';
 require_once __DIR__ . '/includes/visits.php';
+require_once __DIR__ . '/includes/assistant.php';
 
 // Only in the ZIP for direct installs, not in the WordPress.org build.
 if ( is_readable( __DIR__ . '/includes/languages.php' ) ) {

@@ -398,15 +398,26 @@ function aiprofile_inside_visits_help() {
 
 /**
  * Suggested text for the site's privacy policy (Settings, Privacy), since
- * 1.4.0: what the plugin sends to AiProfile about visitors, and when.
+ * 1.4.0: what the plugin sends to AiProfile about visitors, and when. Since
+ * 1.5.0 also the AI assistant, which is the one part that runs in the
+ * visitor's browser and talks to AiProfile from there.
  */
 function aiprofile_inside_privacy_policy_content() {
 	if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
 		return;
 	}
-	$text  = '<p>' . esc_html__( 'This site shows questions and answers from AiProfile (www.aiprofile.com) with the AiProfile Inside plugin. The answers are fetched by our server; no script or cookie from AiProfile reaches your browser.', 'aiprofile-inside' ) . '</p>';
+	$assistant = function_exists( 'aiprofile_inside_assistant_on' ) && aiprofile_inside_assistant_on();
+	// The 1.4.2 text, word for word, unless the assistant is on: a site without
+	// it is not told that its suggested text changed.
+	$text = $assistant
+		? '<p>' . esc_html__( 'This site shows questions and answers from AiProfile (www.aiprofile.com) with the AiProfile Inside plugin. The answers are fetched by our server, and AiProfile sets no cookie in your browser.', 'aiprofile-inside' ) . '</p>'
+		: '<p>' . esc_html__( 'This site shows questions and answers from AiProfile (www.aiprofile.com) with the AiProfile Inside plugin. The answers are fetched by our server; no script or cookie from AiProfile reaches your browser.', 'aiprofile-inside' ) . '</p>';
 	$text .= '<p>' . esc_html__( 'When the site owner has switched on the visit count, our server tells AiProfile each time our answers page is opened: your browser\'s user agent, the address of the page, the site you came from (without its search terms), the time and whether you are logged in. Your IP address is not sent. AiProfile uses this to count how often the page is read, by people and by AI services.', 'aiprofile-inside' ) . '</p>';
 	$text .= '<p>' . esc_html__( 'When you send a question through the form under the answers, it goes to AiProfile with the language and the page address; your email address only if you add it and tick the consent box.', 'aiprofile-inside' ) . '</p>';
+	if ( $assistant ) {
+		$text .= '<p>' . esc_html__( 'When the site owner has switched on the AI assistant, a chat button shows on our pages. Its script comes from this site. When the button is shown, your browser tells AiProfile once per page view (the language of the page and the first part of its address, no cookie and no identifier). When you open the chat, your browser sends your messages to AiProfile, which answers them for us from the answers we confirmed. AiProfile does this on our behalf. Your browser\'s IP address reaches AiProfile with these requests; AiProfile keeps only a salted hash of it, to limit abuse. The text of the chat is deleted after 30 days (after 7 days for a health practice). The answers are written by an AI model through OpenRouter, which may not keep or learn from your messages.', 'aiprofile-inside' ) . '</p>';
+		$text .= '<p>' . esc_html__( 'If the assistant cannot answer and you leave your name, phone number or email address with your question, after ticking the consent box, AiProfile emails them to us so we can contact you (through its mail service Loops). AiProfile removes your name and contact details after 90 days.', 'aiprofile-inside' ) . '</p>';
+	}
 	$text .= '<p><a href="https://www.aiprofile.com/privacy">' . esc_html__( 'AiProfile privacy policy', 'aiprofile-inside' ) . '</a></p>';
 	wp_add_privacy_policy_content( 'AiProfile Inside', wp_kses_post( $text ) );
 }
