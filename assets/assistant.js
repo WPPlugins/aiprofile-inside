@@ -133,9 +133,9 @@
     const scriptHref = ctx.scriptSrc ? cleanUrl(ctx.scriptSrc) : null;
     const apiUrl = cleanUrl(raw.api) || (!ctx.fromBlock && scriptHref ? new URL(scriptHref).origin : null) || DEFAULT_API;
     const api = new URL(apiUrl).origin;
+    const ownScript = (u) => !!u && (sameOrigin(page, new URL(u).origin) || !!(scriptHref && new URL(scriptHref).origin === new URL(u).origin));
     let panelUrl = cleanUrl(raw.panelUrl, page);
-    if (ctx.fromBlock && panelUrl && !sameOrigin(page, new URL(panelUrl).origin) && !(scriptHref && new URL(scriptHref).origin === new URL(panelUrl).origin))
-      return null;
+    if (ctx.fromBlock && panelUrl && !ownScript(panelUrl)) return null;
     if (!panelUrl) {
       if (ctx.fromBlock) return null;
       const base = scriptHref || `${api}/assistant/v1.js`;
@@ -146,6 +146,7 @@
     const offsetNum = Number(raw.offset);
     const offset = Number.isFinite(offsetNum) ? Math.min(200, Math.max(0, Math.round(offsetNum))) : 20;
     const credit = raw.credit === true || raw.credit === "1" || raw.credit === "true";
+    const contactsUrl = ctx.fromBlock ? cleanUrl(raw.contactsUrl, page) : null;
     return {
       api,
       ticket,
@@ -159,7 +160,9 @@
       theme: cleanTheme(raw.theme, DEFAULT_THEME),
       credit,
       nonce: ctx.nonce || "",
-      firstParty: ticket === FIRST_PARTY_TICKET && !ctx.fromBlock && sameOrigin(page, api)
+      firstParty: ticket === FIRST_PARTY_TICKET && !ctx.fromBlock && sameOrigin(page, api),
+      contacts: Array.isArray(raw.contacts) && raw.contacts.length && (!ctx.fromBlock || ownScript(contactsUrl)) ? raw.contacts : null,
+      contactsUrl: ctx.fromBlock && ownScript(contactsUrl) ? contactsUrl : null
     };
   }
   function sameOrigin(page, origin) {
@@ -183,6 +186,7 @@
     for (const k in tag) if (tag[k] !== void 0) out[k] = tag[k];
     out.theme = Object.assign({}, s.theme, tag.theme);
     out.ticket = s.ticket;
+    out.contacts = s.contacts;
     return out;
   }
   function readRawConfig(doc, script) {
@@ -321,7 +325,7 @@
         pageLang: document.documentElement.getAttribute("lang") || void 0,
         browserLang: typeof navigator !== "undefined" ? navigator.language : void 0,
         nonce,
-        panelHash: "c09671b8bd36"
+        panelHash: "8b8dfff37b8f"
       });
       if (!config) return;
       const cfg = config;
@@ -364,16 +368,21 @@
         });
         if (wantOpen) handle.open();
       }
-      function loadPanel() {
-        if (panelScript || gone) return;
+      function addScript(src, mountFn) {
         const s = document.createElement("script");
-        s.src = cfg.panelUrl;
+        s.src = src;
         s.async = true;
         if (cfg.nonce) s.nonce = cfg.nonce;
         s.addEventListener(PANEL_EVENT, (e) => {
           const fn = e.detail;
-          if (typeof fn === "function") mount(fn);
+          if (typeof fn === "function") mountFn(fn);
         });
+        (document.head || document.documentElement).appendChild(s);
+        return s;
+      }
+      function loadPanel() {
+        if (panelScript || gone) return;
+        const s = addScript(cfg.panelUrl, mount);
         s.addEventListener("error", () => {
           panelScript = null;
           wantOpen = false;
@@ -381,7 +390,6 @@
           if (s.parentNode) s.parentNode.removeChild(s);
         });
         panelScript = s;
-        (document.head || document.documentElement).appendChild(s);
       }
       doOpen = open;
       function open() {
@@ -411,6 +419,9 @@
         host = el;
         document.body.appendChild(el);
         setTimeout(() => launcher2.classList.remove("pill"), PILL_MS);
+        const stackSrc = cfg.contactsUrl || scriptSrc && new URL("v1-contacts.js?v=", scriptSrc).href;
+        if (cfg.contacts && stackSrc)
+          addScript(stackSrc, (fn) => fn({ root, config: cfg, launcher: launcher2 }));
         if (cfg.ticket)
           sendEvent(cfg.api, cfg.firstParty, {
             event: "launcher_shown",

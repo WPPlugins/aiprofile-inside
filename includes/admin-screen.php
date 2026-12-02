@@ -47,6 +47,8 @@ function aiprofile_inside_render_message() {
 	}
 	if ( $saved ) {
 		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Settings saved.', 'aiprofile-inside' ) . '</p></div>';
+		// Since 1.6.0: a contact button whose value did not pass was not saved.
+		aiprofile_inside_render_contact_errors();
 	}
 }
 

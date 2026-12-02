@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.5.1
+ * Version:           1.6.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -119,13 +119,19 @@
  * ticket for the page; the widget's two scripts come with the plugin
  * (assets/assistant.js, assets/assistant-panel.js), built from the AiProfile
  * source and not minified (includes/assistant.php).
+ *
+ * Since 1.6.0: contact buttons next to the AI assistant. The owner ticks and
+ * fills in call, email, WhatsApp and Instagram under the assistant; the
+ * ticked ones go into the widget's config block, and its third script
+ * (assets/assistant-contacts.js, also from the AiProfile source) shows them
+ * as plain links (includes/contacts.php).
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.5.1' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.6.0' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */
@@ -189,6 +195,7 @@ function aiprofile_inside_option( $name ) {
 		'assistant_offset'      => 20, // Bottom offset in px, 0 to 200.
 		'assistant_privacy_url' => '', // '' means WordPress's own privacy page.
 		'assistant_credit'      => false, // "Powered by AiProfile" under the chat (wordpress.org guideline 10: opt-in).
+		'assistant_contacts'    => null, // Contact buttons next to the chat (includes/contacts.php, 1.6.0); null until first saved.
 	);
 	$s = aiprofile_inside_settings();
 	return array_key_exists( $name, $s ) ? $s[ $name ] : ( isset( $defaults[ $name ] ) ? $defaults[ $name ] : null );
@@ -1084,6 +1091,7 @@ require_once __DIR__ . '/includes/answers-page.php';
 require_once __DIR__ . '/includes/layout.php';
 require_once __DIR__ . '/includes/visits.php';
 require_once __DIR__ . '/includes/assistant.php';
+require_once __DIR__ . '/includes/contacts.php';
 
 // Only in the ZIP for direct installs, not in the WordPress.org build.
 if ( is_readable( __DIR__ . '/includes/languages.php' ) ) {

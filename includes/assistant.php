@@ -62,8 +62,13 @@
  *    a page builder's editor (the same guards as the visit reports).
  *
  * 6. Page optimisers. WP Rocket, Autoptimize, LiteSpeed Cache, SiteGround
- *    Optimizer and WP-Optimize are told to leave the two scripts and the
- *    config block alone (not combined, not delayed until the first scroll).
+ *    Optimizer and WP-Optimize are told to leave the scripts and the config
+ *    block alone (not combined, not delayed until the first scroll).
+ *
+ * 7. Contact buttons (since 1.6.0, includes/contacts.php). The buttons the
+ *    owner ticked go into the config block with the URL of the plugin's own
+ *    assets/assistant-contacts.js, which the widget then loads; without
+ *    buttons the block is that of 1.5.
  *
  * @package aiprofile-inside
  */
@@ -416,6 +421,9 @@ function aiprofile_inside_assistant_fetch_status() {
 		array(
 			'on' => aiprofile_inside_assistant_on() ? '1' : '0',
 			'v'  => AIPROFILE_INSIDE_VERSION,
+			// Since 1.6.0: the contact buttons that are on, by name only
+			// (includes/contacts.php), so AiProfile counts clicks on those only.
+			'c'  => aiprofile_inside_contacts_param(),
 		),
 		$origin . '/api/v1/embed/assistant'
 	);
@@ -671,6 +679,7 @@ function aiprofile_inside_assistant_snapshot() {
 		'offset'   => aiprofile_inside_assistant_offset(),
 		'privacy'  => (string) aiprofile_inside_option( 'assistant_privacy_url' ),
 		'credit'   => (bool) aiprofile_inside_option( 'assistant_credit' ),
+		'contacts' => aiprofile_inside_contacts_public(),
 	);
 }
 
@@ -776,6 +785,14 @@ function aiprofile_inside_assistant_config( $ticket ) {
 	}
 	if ( ! empty( $status['theme'] ) && is_array( $status['theme'] ) ) {
 		$config['theme'] = aiprofile_inside_assistant_clean_theme( $status['theme'] );
+	}
+	// Since 1.6.0: the contact buttons the owner ticked (includes/contacts.php),
+	// with the plugin's own copy of their script. Without buttons neither key
+	// is there, so the config is exactly that of 1.5.
+	$contacts = aiprofile_inside_contacts_public();
+	if ( ! empty( $contacts ) ) {
+		$config['contacts']    = $contacts;
+		$config['contactsUrl'] = add_query_arg( 'ver', AIPROFILE_INSIDE_VERSION, plugins_url( 'assets/assistant-contacts.js', AIPROFILE_INSIDE_FILE ) );
 	}
 	return $config;
 }
@@ -1070,6 +1087,8 @@ function aiprofile_inside_render_assistant_setting() {
 	<p class="description"><?php esc_html_e( 'Linked in the chat next to the privacy policy of AiProfile. Empty: the privacy page set in Settings, Privacy.', 'aiprofile-inside' ); ?></p>
 	<p><label><input type="checkbox" name="aiprofile_assistant_credit" value="1" <?php checked( (bool) aiprofile_inside_option( 'assistant_credit' ) ); ?>> <?php esc_html_e( 'Show "Powered by AiProfile" under the chat', 'aiprofile-inside' ); ?></label></p>
 	<?php
+	// Since 1.6.0: call, email, WhatsApp and Instagram next to the chat.
+	aiprofile_inside_render_contact_settings();
 }
 
 /**
@@ -1090,5 +1109,6 @@ function aiprofile_inside_assistant_read_form( $settings ) {
 	$settings['assistant_privacy_url'] = '' !== $privacy ? esc_url_raw( $privacy, array( 'https', 'http' ) ) : '';
 	$settings['assistant_credit']   = ! empty( $_POST['aiprofile_assistant_credit'] );
 	// phpcs:enable
-	return $settings;
+	// Since 1.6.0: the contact buttons next to the chat (includes/contacts.php).
+	return aiprofile_inside_contacts_read_form( $settings );
 }

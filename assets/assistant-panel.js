@@ -99,6 +99,26 @@
     feedback: "/api/v1/assistant/feedback",
     event: EVENT_PATH
   };
+  var CONTACT_PATTERNS = {
+    phone: /^\+[1-9][0-9]{7,14}$/,
+    // Plain addresses only: nothing that could add ?subject= or a second
+    // recipient to the mailto: link.
+    email: /^[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63})*\.[A-Za-z]{2,24}$/,
+    whatsapp: /^[1-9][0-9]{7,14}$/,
+    instagram: /^[A-Za-z0-9._]{1,30}$/
+  };
+  var CONTACT_PREFIX = {
+    phone: "tel:",
+    email: "mailto:",
+    whatsapp: "https://wa.me/",
+    instagram: "https://ig.me/m/"
+  };
+  function contactHref(channel, value) {
+    if (typeof channel !== "string" || typeof value !== "string") return null;
+    if (!Object.prototype.hasOwnProperty.call(CONTACT_PATTERNS, channel)) return null;
+    const ch = channel;
+    return CONTACT_PATTERNS[ch].test(value) ? CONTACT_PREFIX[ch] + value : null;
+  }
   var AssistantApiError = class extends Error {
     constructor(status, code) {
       super(code);
@@ -120,6 +140,42 @@
       }).catch(() => void 0);
     } catch (e) {
     }
+  }
+
+  // src/widgets/assistant/channels.ts
+  var ORDER = ["whatsapp", "phone", "email", "instagram"];
+  var NEW_TAB = { whatsapp: true, instagram: true };
+  var ICONS = {
+    phone: "M5 4h4l2 5l-2.5 1.5a11 11 0 0 0 5 5l1.5-2.5l5 2v4a2 2 0 0 1-2 2a16 16 0 0 1-15-15a2 2 0 0 1 2-2",
+    email: "M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l9 6l9-6",
+    whatsapp: "M3 21l1.65-3.8a9 9 0 1 1 3.4 2.9L3 21M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1",
+    instagram: "M4 8a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v8a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM9 12a3 3 0 1 0 6 0a3 3 0 0 0-6 0M16.5 7.5v.01"
+  };
+  function contactList(raw) {
+    const found = {};
+    if (Array.isArray(raw)) {
+      for (const c of raw) {
+        if (!c || typeof c !== "object") continue;
+        const { channel, value } = c;
+        const href = contactHref(channel, value);
+        if (href && !found[channel]) found[channel] = href;
+      }
+    }
+    return ORDER.filter((ch) => found[ch]).map((ch) => ({ channel: ch, href: found[ch] }));
+  }
+  function contactLink(cfg, c, label, cls, tipCls, after) {
+    const a = h("a", { class: cls + " " + cls + "-" + c.channel, href: c.href, "data-channel": c.channel });
+    if (NEW_TAB[c.channel]) {
+      a.setAttribute("target", "_blank");
+      a.setAttribute("rel", "noopener noreferrer");
+    }
+    a.appendChild(icon(ICONS[c.channel]));
+    a.appendChild(h("span", { class: tipCls }, [label]));
+    a.addEventListener("click", () => {
+      if (cfg.ticket) sendEvent(cfg.api, cfg.firstParty, { event: "contact_click", ticket: cfg.ticket, channel: c.channel });
+      if (after) after();
+    });
+    return a;
   }
 
   // src/widgets/assistant/config.ts
@@ -389,6 +445,14 @@
     fr: launcher("Des questions ? Demandez à notre assistant IA", "Fermer le chat"),
     es: launcher("¿Preguntas? Pregunta a nuestro asistente de IA", "Cerrar el chat"),
     it: launcher("Domande? Chiedi al nostro assistente IA", "Chiudi la chat")
+  };
+  var CONTACT_COPY = {
+    nl: { phone: "Bellen", email: "Mailen", whatsapp: "WhatsApp", instagram: "Instagram", chat: "Chat met onze AI-assistent", group: "Neem contact op" },
+    en: { phone: "Call", email: "Email", whatsapp: "WhatsApp", instagram: "Instagram", chat: "Chat with our AI assistant", group: "Get in touch" },
+    de: { phone: "Anrufen", email: "E-Mail", whatsapp: "WhatsApp", instagram: "Instagram", chat: "Mit unserem KI-Assistenten chatten", group: "Kontakt aufnehmen" },
+    fr: { phone: "Appeler", email: "E-mail", whatsapp: "WhatsApp", instagram: "Instagram", chat: "Discuter avec notre assistant IA", group: "Nous contacter" },
+    es: { phone: "Llamar", email: "Correo", whatsapp: "WhatsApp", instagram: "Instagram", chat: "Chatea con nuestro asistente de IA", group: "Contacta con nosotros" },
+    it: { phone: "Chiama", email: "E-mail", whatsapp: "WhatsApp", instagram: "Instagram", chat: "Chatta con il nostro assistente IA", group: "Contattaci" }
   };
   var PANEL_COPY = {
     nl: {
@@ -811,6 +875,15 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
 .hp{position:absolute!important;left:-10000px!important;width:1px;height:1px;overflow:hidden}
 .foot{margin:0;padding:0 12px 8px;font-size:11.5px;color:var(--aip-ink-muted,#5b6270);text-align:center;background:var(--aip-surface,#fff)}
 .sr{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.crow{display:flex;justify-content:center;gap:4px;padding:8px;border-bottom:1px solid var(--aip-line,#dfe3e8)}
+.cb{position:relative;flex:0 1 88px;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:5px 0;border:1px solid var(--aip-line,#dfe3e8);border-radius:12px;color:var(--aip-primary,#2E5A8F);text-decoration:none;font-weight:600;font-size:12px;line-height:1.3}
+.cb svg{width:20px;height:20px}
+.cbl{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--aip-ink,#1c1f24)}
+.cb-whatsapp{color:#1DA851}
+.cb-instagram{color:#C13584}
+@media (hover:hover){.cb:hover{border-color:var(--aip-primary,#2E5A8F)}}
+@media (max-width:359px){.cb{font-size:11px}}
+@media (max-height:500px){.crow{padding:4px 8px}.cb{flex-basis:64px;padding:4px 0}.cbl{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
 `;
 
   // src/widgets/assistant/bridge.ts
@@ -878,6 +951,9 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
     );
     const composer = h("form", { class: "composer", novalidate: true }, [input, sendBtn]);
     const foot = cfg.credit ? h("p", { class: "foot" }) : null;
+    const cc = CONTACT_COPY[uiLang(cfg.lang)];
+    const contacts = contactList(cfg.contacts);
+    const crow = contacts.length ? h("div", { class: "crow", role: "group", "aria-label": cc.group }, contacts.map((c) => contactLink(cfg, c, cc[c.channel], "cb", "cbl"))) : null;
     const panel = h(
       "div",
       {
@@ -888,7 +964,7 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
         "aria-describedby": "aip-notice",
         hidden: true
       },
-      [h("div", { class: "head" }, [title, closeBtn]), body, composer, foot]
+      [h("div", { class: "head" }, [title, closeBtn]), crow, body, composer, foot]
     );
     o.root.appendChild(panel);
     function link(href, text) {

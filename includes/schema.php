@@ -27,6 +27,39 @@ if ( ! defined( 'ABSPATH' ) ) {
 define( 'AIPROFILE_INSIDE_BUSINESS_TTL', HOUR_IN_SECONDS );
 
 /**
+ * The transient that holds the connected profile's business facts.
+ *
+ * @return string '' when no profile is connected.
+ */
+function aiprofile_inside_business_cache_key() {
+	$settings = aiprofile_inside_settings();
+	if ( empty( $settings['key'] ) ) {
+		return '';
+	}
+	$key = (string) $settings['key'];
+	return 'aiprofile_inside_biz_' . md5( $key . '|' . aiprofile_inside_lang( '', $key ) );
+}
+
+/**
+ * The business facts as kept, never asking AiProfile: for the settings
+ * screen, which never waits for AiProfile (since 1.6.0, the contact buttons'
+ * suggestions).
+ *
+ * @return array { name, description, profileUrl, jsonld } or an empty array.
+ */
+function aiprofile_inside_business_kept() {
+	$cache_key = aiprofile_inside_business_cache_key();
+	if ( '' === $cache_key ) {
+		return array();
+	}
+	$kept = get_transient( $cache_key );
+	if ( ! is_array( $kept ) || empty( $kept ) ) {
+		$kept = get_transient( $cache_key . '_good' );
+	}
+	return is_array( $kept ) ? $kept : array();
+}
+
+/**
  * The connected profile's public business facts, from cache or AiProfile.
  *
  * @return array { name, description, profileUrl, jsonld } or an empty array.
@@ -37,8 +70,8 @@ function aiprofile_inside_business() {
 		return array();
 	}
 	$key       = (string) $settings['key'];
+	$cache_key = aiprofile_inside_business_cache_key();
 	$lang      = aiprofile_inside_lang( '', $key );
-	$cache_key = 'aiprofile_inside_biz_' . md5( $key . '|' . $lang );
 	$cached    = get_transient( $cache_key );
 	if ( is_array( $cached ) ) {
 		return $cached;

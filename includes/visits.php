@@ -400,7 +400,9 @@ function aiprofile_inside_visits_help() {
  * Suggested text for the site's privacy policy (Settings, Privacy), since
  * 1.4.0: what the plugin sends to AiProfile about visitors, and when. Since
  * 1.5.0 also the AI assistant, which is the one part that runs in the
- * visitor's browser and talks to AiProfile from there.
+ * visitor's browser and talks to AiProfile from there. Since 1.6.0 also the
+ * contact buttons next to it, only while one is ticked: a site without
+ * buttons keeps the 1.5 text word for word.
  */
 function aiprofile_inside_privacy_policy_content() {
 	if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
@@ -417,6 +419,9 @@ function aiprofile_inside_privacy_policy_content() {
 	if ( $assistant ) {
 		$text .= '<p>' . esc_html__( 'When the site owner has switched on the AI assistant, a chat button shows on our pages. Its script comes from this site. When the button is shown, your browser tells AiProfile once per page view (the language of the page and the first part of its address, no cookie and no identifier). When you open the chat, your browser sends your messages to AiProfile, which answers them for us from the answers we confirmed. AiProfile does this on our behalf. Your browser\'s IP address reaches AiProfile with these requests; AiProfile keeps only a salted hash of it, to limit abuse. The text of the chat is deleted after 30 days (after 7 days for a health practice). The answers are written by an AI model through OpenRouter, which may not keep or learn from your messages.', 'aiprofile-inside' ) . '</p>';
 		$text .= '<p>' . esc_html__( 'If the assistant cannot answer and you leave your name, phone number or email address with your question, after ticking the consent box, AiProfile emails them to us so we can contact you (through its mail service Loops). AiProfile removes your name and contact details after 90 days.', 'aiprofile-inside' ) . '</p>';
+		if ( function_exists( 'aiprofile_inside_contacts_public' ) && aiprofile_inside_contacts_public() ) {
+			$text .= '<p>' . esc_html__( 'When you click one of the buttons next to the chat to call, email, WhatsApp or Instagram us, your browser also tells AiProfile which button it was, so we can count the clicks (no cookie and no identifier; the number or address itself is not sent). WhatsApp and Instagram then open in a new tab, under their own privacy policy.', 'aiprofile-inside' ) . '</p>';
+		}
 	}
 	$text .= '<p><a href="https://www.aiprofile.com/privacy">' . esc_html__( 'AiProfile privacy policy', 'aiprofile-inside' ) . '</a></p>';
 	wp_add_privacy_policy_content( 'AiProfile Inside', wp_kses_post( $text ) );

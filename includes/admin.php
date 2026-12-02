@@ -459,7 +459,13 @@ function aiprofile_inside_handle_settings() {
 	// The page shows the link, the form or neither from now on.
 	aiprofile_inside_clear_fresh_cache();
 	aiprofile_inside_purge_block_pages();
-	wp_safe_redirect( aiprofile_inside_admin_url( array( 'saved' => 1 ) ) );
+	$args = array( 'saved' => 1 );
+	// Since 1.6.0: the contact buttons that were not saved, by name only.
+	$not_saved = aiprofile_inside_contacts_errors();
+	if ( ! empty( $not_saved ) ) {
+		$args['contacts'] = implode( ',', $not_saved );
+	}
+	wp_safe_redirect( aiprofile_inside_admin_url( $args ) );
 	exit;
 }
 add_action( 'admin_post_aiprofile_inside_settings', 'aiprofile_inside_handle_settings' );
