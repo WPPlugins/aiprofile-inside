@@ -402,7 +402,8 @@ function aiprofile_inside_visits_help() {
  * 1.5.0 also the AI assistant, which is the one part that runs in the
  * visitor's browser and talks to AiProfile from there. Since 1.6.0 also the
  * contact buttons next to it, only while one is ticked: a site without
- * buttons keeps the 1.5 text word for word.
+ * buttons keeps the 1.5 text word for word. Since 1.7.0 also the site tool
+ * for AI agents, only while it is ticked.
  */
 function aiprofile_inside_privacy_policy_content() {
 	if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
@@ -422,6 +423,10 @@ function aiprofile_inside_privacy_policy_content() {
 		if ( function_exists( 'aiprofile_inside_contacts_public' ) && aiprofile_inside_contacts_public() ) {
 			$text .= '<p>' . esc_html__( 'When you click one of the buttons next to the chat to call, email, WhatsApp or Instagram us, your browser also tells AiProfile which button it was, so we can count the clicks (no cookie and no identifier; the number or address itself is not sent). WhatsApp and Instagram then open in a new tab, under their own privacy policy.', 'aiprofile-inside' ) . '</p>';
 		}
+	}
+	// Since 1.7.0: the site tool for AI agents, only while it is ticked.
+	if ( function_exists( 'aiprofile_inside_agent_tool_on' ) && aiprofile_inside_agent_tool_on() ) {
+		$text .= '<p>' . esc_html__( 'When the site owner has switched on questions from AI agents, our pages offer a "site tool" that an AI agent browsing for you (such as the browser in the ChatGPT app) can use to ask us a question. Nothing is sent until the agent asks. Then the browser the agent runs in sends the question, the language and, with the chat assistant on, the address of the page (without its query string) to AiProfile, which answers from our answers on AiProfile. Your browser\'s IP address reaches AiProfile with that request; AiProfile keeps at most a salted hash or a shortened form of it, to count use and limit abuse.', 'aiprofile-inside' ) . '</p>';
 	}
 	$text .= '<p><a href="https://www.aiprofile.com/privacy">' . esc_html__( 'AiProfile privacy policy', 'aiprofile-inside' ) . '</a></p>';
 	wp_add_privacy_policy_content( 'AiProfile Inside', wp_kses_post( $text ) );

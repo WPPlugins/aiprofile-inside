@@ -147,6 +147,7 @@
     const offset = Number.isFinite(offsetNum) ? Math.min(200, Math.max(0, Math.round(offsetNum))) : 20;
     const credit = raw.credit === true || raw.credit === "1" || raw.credit === "true";
     const contactsUrl = ctx.fromBlock ? cleanUrl(raw.contactsUrl, page) : null;
+    const agentUrl = ctx.fromBlock ? cleanUrl(raw.agentUrl, page) : null;
     return {
       api,
       ticket,
@@ -162,7 +163,8 @@
       nonce: ctx.nonce || "",
       firstParty: ticket === FIRST_PARTY_TICKET && !ctx.fromBlock && sameOrigin(page, api),
       contacts: Array.isArray(raw.contacts) && raw.contacts.length && (!ctx.fromBlock || ownScript(contactsUrl)) ? raw.contacts : null,
-      contactsUrl: ctx.fromBlock && ownScript(contactsUrl) ? contactsUrl : null
+      contactsUrl: ctx.fromBlock && ownScript(contactsUrl) ? contactsUrl : null,
+      agentUrl: ownScript(agentUrl) ? agentUrl : null
     };
   }
   function sameOrigin(page, origin) {
@@ -225,6 +227,13 @@
   function uiLang(lang) {
     return UI_LANGS.indexOf(lang) >= 0 ? lang : "en";
   }
+  function frenchElides(name) {
+    const n = name.trim();
+    return /^[aeiouàâäéèêëîïôöùûüœæ]/i.test(n) || /^y(?![aeiouàâäéèêëîïôöùûüœæ])/i.test(n) || /^h(?:[oô]tel|[oô]pital|erbo|orlog|uil|abita|armoni|istoir|om[eé]o)/i.test(n);
+  }
+  function frenchOf(name) {
+    return frenchElides(name) ? `d'${name}` : `de ${name}`;
+  }
   function launcher(pill, close) {
     return { pill, close, open: (n) => n ? `${pill} (${n})` : pill };
   }
@@ -235,6 +244,14 @@
     fr: launcher("Des questions ? Demandez à notre assistant IA", "Fermer le chat"),
     es: launcher("¿Preguntas? Pregunta a nuestro asistente de IA", "Cerrar el chat"),
     it: launcher("Domande? Chiedi al nostro assistente IA", "Chiudi la chat")
+  };
+  var SHELL_COPY = {
+    nl: { title: (n) => `AI-assistent van ${n}`, ai: "Je chat met een AI-assistent, niet met een mens.", fail: "De chat laadt niet. Sluit en probeer opnieuw." },
+    en: { title: (n) => `AI assistant of ${n}`, ai: "You are chatting with an AI assistant, not a person.", fail: "The chat did not load. Close and try again." },
+    de: { title: (n) => `KI-Assistent von ${n}`, ai: "Sie chatten mit einem KI-Assistenten, nicht mit einem Menschen.", fail: "Der Chat lädt nicht. Schließen und erneut versuchen." },
+    fr: { title: (n) => `Assistant IA ${frenchOf(n)}`, ai: "Vous discutez avec un assistant IA, pas avec une personne.", fail: "Le chat ne se charge pas. Fermez et réessayez." },
+    es: { title: (n) => `Asistente de IA de ${n}`, ai: "Estás chateando con un asistente de IA, no con una persona.", fail: "El chat no carga. Cierra y vuelve a intentarlo." },
+    it: { title: (n) => `Assistente IA di ${n}`, ai: "Stai chattando con un assistente IA, non con una persona.", fail: "La chat non si carica. Chiudi e riprova." }
   };
 
   // src/widgets/assistant/styles.ts
@@ -255,6 +272,17 @@
 :host([data-position="left"]) .launcher{right:auto;left:20px}
 @media (max-width:639px){.launcher{padding:0;width:56px;justify-content:center}.launcher .label{display:none}}
 @media (prefers-reduced-motion:reduce){.launcher{transition:none}}
+`;
+  var SHELL_CSS = `
+.shell{position:fixed;bottom:calc(var(--aip-offset,20px) + 68px);right:20px;width:380px;height:600px;max-height:calc(100vh - var(--aip-offset,20px) - 92px);background:var(--aip-surface,#fff);color:var(--aip-ink,#1c1f24);border:1px solid var(--aip-line,#dfe3e8);border-radius:16px;box-shadow:0 18px 48px rgba(0,0,0,.22);overflow:hidden;font-size:15px;line-height:1.45}
+:host([data-position="left"]) .shell{right:auto;left:20px}
+@media (max-width:639px){.shell{left:0;right:0;bottom:0;width:auto;height:calc(100% - 24px);height:calc(100dvh - 24px);max-height:none;border-radius:16px 16px 0 0;border-bottom:0}}
+.shell h2{display:flex;align-items:center;min-height:64px;margin:0;padding:0 16px;background:var(--aip-primary,#2E5A8F);color:var(--aip-on-primary,#fff);font-size:16px;font-weight:600;line-height:1.3}
+.shell p{margin:14px 16px;font-size:12.5px;color:var(--aip-ink-muted,#5b6270)}
+.shell i{display:inline-block;width:7px;height:7px;margin:12px 0 0 28px;border-radius:50%;background:var(--aip-ink-muted,#5b6270);opacity:.5}
+.shell i+i{margin-left:4px}
+.shell b{display:block;margin:0 16px;font-weight:400}
+.shell b:not(:empty)~i{display:none}
 `;
 
   // src/widgets/assistant/bridge.ts
@@ -278,6 +306,8 @@
   var GLOBAL = "AiProfileAssistant";
   var PILL_MS = 8e3;
   var ISOLATED = ["keydown", "keypress", "keyup", "beforeinput", "input"];
+  var PRELOAD_MS = 2e3;
+  var SHELL_MS = 12e3;
   (function() {
     if (Object.prototype.hasOwnProperty.call(window, GLOBAL)) return;
     const script = document.currentScript;
@@ -287,13 +317,11 @@
     let panelScript = null;
     let host = null;
     let doOpen = null;
+    let doClose = null;
     const api = Object.freeze({
       version: "1",
       open: () => doOpen && doOpen(),
-      close: () => {
-        wantOpen = false;
-        if (handle) handle.close();
-      }
+      close: () => doClose && doClose()
     });
     try {
       Object.defineProperty(window, GLOBAL, {
@@ -325,7 +353,7 @@
         pageLang: document.documentElement.getAttribute("lang") || void 0,
         browserLang: typeof navigator !== "undefined" ? navigator.language : void 0,
         nonce,
-        panelHash: "8b8dfff37b8f"
+        panelHash: "9f30b96d7d07"
       });
       if (!config) return;
       const cfg = config;
@@ -353,6 +381,30 @@
         handle = null;
         if (host && host.parentNode) host.parentNode.removeChild(host);
       }
+      const sc = SHELL_COPY[uiLang(cfg.lang)];
+      let shell = null;
+      const note = h("b", { "aria-live": "assertive" });
+      let timer;
+      function stuck() {
+        if (wantOpen && !handle) note.textContent = sc.fail;
+      }
+      function showShell(on) {
+        if (on && !shell && host) {
+          shell = h("div", { class: "shell", role: "dialog", "aria-labelledby": "aip-st", "aria-describedby": "aip-sa" }, [
+            h("h2", { id: "aip-st" }, [cfg.name ? sc.title(cfg.name) : ""]),
+            h("p", { id: "aip-sa" }, [sc.ai]),
+            note,
+            h("i"),
+            h("i"),
+            h("i")
+          ]);
+          host.shadowRoot.appendChild(shell);
+        }
+        if (shell) shell.hidden = !on;
+        note.textContent = "";
+        clearTimeout(timer);
+        if (on) timer = setTimeout(stuck, SHELL_MS);
+      }
       function mount(fn) {
         if (handle || gone || !host) return;
         handle = fn({
@@ -367,6 +419,7 @@
           onUnavailable: remove
         });
         if (wantOpen) handle.open();
+        showShell(false);
       }
       function addScript(src, mountFn) {
         const s = document.createElement("script");
@@ -385,8 +438,7 @@
         const s = addScript(cfg.panelUrl, mount);
         s.addEventListener("error", () => {
           panelScript = null;
-          wantOpen = false;
-          setExpanded(false);
+          stuck();
           if (s.parentNode) s.parentNode.removeChild(s);
         });
         panelScript = s;
@@ -398,11 +450,26 @@
         launcher2.classList.remove("pill");
         setExpanded(true);
         if (handle) handle.open();
-        else loadPanel();
+        else {
+          showShell(true);
+          loadPanel();
+        }
+      }
+      doClose = close;
+      function close() {
+        wantOpen = false;
+        if (handle) handle.close();
+        else {
+          showShell(false);
+          setExpanded(false);
+        }
       }
       launcher2.addEventListener("click", () => {
-        if (launcher2.getAttribute("aria-expanded") === "true" && handle) handle.close();
+        if (launcher2.getAttribute("aria-expanded") === "true") close();
         else open();
+      });
+      launcher2.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && wantOpen && !handle) close();
       });
       launcher2.addEventListener("pointerenter", loadPanel);
       launcher2.addEventListener("focus", loadPanel);
@@ -412,16 +479,26 @@
         el.setAttribute("data-position", cfg.position);
         const root = el.attachShadow({ mode: "open" });
         for (const type of ISOLATED) root.addEventListener(type, (e) => e.stopPropagation());
-        addStyles(root, LOADER_CSS, cfg.nonce);
+        addStyles(root, LOADER_CSS + SHELL_CSS, cfg.nonce);
         applyTheme(el, cfg.theme);
         el.style.setProperty("--aip-offset", cfg.offset + "px");
         root.appendChild(launcher2);
         host = el;
         document.body.appendChild(el);
         setTimeout(() => launcher2.classList.remove("pill"), PILL_MS);
+        const preload = () => {
+          const c = navigator.connection;
+          if (!(c && (c.saveData || /2g/.test(c.effectiveType || "")))) loadPanel();
+        };
+        const idle = () => typeof requestIdleCallback == "function" ? requestIdleCallback(preload, { timeout: PRELOAD_MS }) : setTimeout(preload, PRELOAD_MS / 2);
+        if (document.readyState == "complete") idle();
+        else addEventListener("load", idle);
         const stackSrc = cfg.contactsUrl || scriptSrc && new URL("v1-contacts.js?v=", scriptSrc).href;
         if (cfg.contacts && stackSrc)
           addScript(stackSrc, (fn) => fn({ root, config: cfg, launcher: launcher2 }));
+        const agentSrc = cfg.agentUrl || !fromBlock && scriptSrc && new URL("v1-agent.js?v=", scriptSrc).href;
+        if ((document.modelContext || navigator.modelContext) && agentSrc)
+          addScript(agentSrc, (fn) => fn({ config: cfg }));
         if (cfg.ticket)
           sendEvent(cfg.api, cfg.firstParty, {
             event: "launcher_shown",

@@ -296,6 +296,7 @@ function aiprofile_inside_handle_connect() {
 	// What visitors saw of the assistant before this Connect, so the switch-on
 	// (or off) below goes exactly as a save of the settings does.
 	$assistant_before = aiprofile_inside_assistant_snapshot();
+	$agent_before     = aiprofile_inside_agent_tool_on();
 	$settings['key']  = $pending['key'];
 	$settings['name'] = $pending['name'];
 	// The choices on the found screen: instant updates (ticked by default
@@ -386,6 +387,12 @@ function aiprofile_inside_handle_connect() {
 	if ( $assistant_went_off ) {
 		aiprofile_inside_assistant_sync( $assistant_before );
 	}
+	// Since 1.7.0: the site tool for AI agents is in the front page and the
+	// answers page; cached copies follow its switch.
+	if ( aiprofile_inside_agent_tool_on() !== $agent_before ) {
+		aiprofile_inside_assistant_purge_pages();
+	}
+	aiprofile_inside_agent_tool_warm();
 	// Register (again: the profile may be another one) only when the owner
 	// asked for instant updates, the question form, the visit reports or the
 	// AI assistant.
@@ -424,12 +431,15 @@ function aiprofile_inside_handle_settings() {
 	check_admin_referer( 'aiprofile_inside_settings' );
 	$settings         = aiprofile_inside_settings();
 	$assistant_before = aiprofile_inside_assistant_snapshot();
+	$agent_before     = aiprofile_inside_agent_tool_on();
+	$contacts_before  = isset( $settings['assistant_contacts'] ) ? $settings['assistant_contacts'] : array();
 	$settings['instant']    = ! empty( $_POST['aiprofile_instant'] );
 	$settings['questions']  = ! empty( $_POST['aiprofile_questions'] );
 	$settings['credit']     = ! empty( $_POST['aiprofile_credit'] );
 	$settings['llms']       = ! empty( $_POST['aiprofile_llms'] );
 	$settings['robots_fix'] = ! empty( $_POST['aiprofile_robots_fix'] );
 	$settings['visits']     = ! empty( $_POST['aiprofile_visits'] );
+	$settings['agent_tool'] = ! empty( $_POST['aiprofile_agent_tool'] );
 	$schema                 = isset( $_POST['aiprofile_schema'] ) ? sanitize_key( wp_unslash( $_POST['aiprofile_schema'] ) ) : 'faq';
 	$settings['schema']       = in_array( $schema, array( 'off', 'faq', 'site' ), true ) ? $schema : 'faq';
 	$settings['credit_asked'] = true;
@@ -456,6 +466,17 @@ function aiprofile_inside_handle_settings() {
 	// tickets in cached pages stop working), AiProfile's status now when it is
 	// on, and a purge of the page caches when what visitors see changed.
 	aiprofile_inside_assistant_sync( $assistant_before );
+	// Since 1.7.0: the inline site tool for AI agents is in the front page,
+	// also with the assistant off (which the sync above does not purge for).
+	if ( aiprofile_inside_agent_tool_on() !== $agent_before ) {
+		aiprofile_inside_assistant_purge_pages();
+	}
+	aiprofile_inside_agent_tool_warm();
+	// Since 1.7.0: the contact buttons are on every page, so a change of a
+	// button the pages show (value or box) or of the assistant's switch purges
+	// every cached page, not only the answers pages below. Nothing when
+	// nothing visitors see changed.
+	aiprofile_inside_contacts_purge_if_changed( $contacts_before, ! empty( $assistant_before['on'] ) );
 	// The page shows the link, the form or neither from now on.
 	aiprofile_inside_clear_fresh_cache();
 	aiprofile_inside_purge_block_pages();

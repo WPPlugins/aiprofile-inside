@@ -651,6 +651,8 @@ function aiprofile_inside_render_settings() {
 				?>
 			</p>
 
+			<?php aiprofile_inside_render_agent_tool_setting(); ?>
+
 			<?php aiprofile_inside_render_layout_setting(); ?>
 
 			<?php submit_button( __( 'Save settings', 'aiprofile-inside' ) ); ?>

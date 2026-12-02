@@ -207,9 +207,8 @@ function aiprofile_inside_purge_block_pages() {
  * - SiteGround Optimizer: sg_cachepress_purge_everything(), or on old
  *   versions sg_cachepress_purge_cache() without an address.
  * - Breeze: the action breeze_clear_all_cache.
- *
- * Batcache (WordPress.com) has no call for everything; its pages expire by
- * themselves within minutes.
+ * - Batcache (WordPress.com, since 1.7.0): it has no call for everything, so
+ *   see aiprofile_inside_purge_batcache().
  */
 function aiprofile_inside_purge_all_pages() {
 	// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- the cache plugins' own purge hooks.
@@ -240,6 +239,51 @@ function aiprofile_inside_purge_all_pages() {
 		do_action( 'breeze_clear_all_cache' );
 	}
 	// phpcs:enable
+	// batcache_clear_url() reads the global $batcache, which Batcache sets up
+	// in advanced-cache.php; without it the call would only warn.
+	if ( function_exists( 'batcache_clear_url' ) && isset( $GLOBALS['batcache'] ) && is_object( $GLOBALS['batcache'] ) ) {
+		aiprofile_inside_purge_batcache();
+	}
+}
+
+/**
+ * Empty Batcache (WordPress.com and other hosts with its advanced-cache.php)
+ * as far as it can be (since 1.7.0). Batcache keeps its pages in the object
+ * cache, in its own group, and has a public call for one address only,
+ * batcache_clear_url(). So: the whole group when the object cache can flush
+ * one group (wp_cache_flush_group(), WordPress 6.1+), and otherwise the
+ * addresses visitors land on most, one by one: the home page and the 200
+ * most recently changed published pages and posts. Pages it misses expire by
+ * themselves, by default within five minutes.
+ */
+function aiprofile_inside_purge_batcache() {
+	$group = ! empty( $GLOBALS['batcache']->group ) ? (string) $GLOBALS['batcache']->group : 'batcache';
+	if ( function_exists( 'wp_cache_supports' ) && function_exists( 'wp_cache_flush_group' ) && wp_cache_supports( 'flush_group' ) ) {
+		wp_cache_flush_group( $group );
+		return;
+	}
+	$urls = array( home_url( '/' ) );
+	$ids  = get_posts(
+		array(
+			'post_type'        => array( 'page', 'post' ),
+			'post_status'      => 'publish',
+			'posts_per_page'   => 200,
+			'orderby'          => 'modified',
+			'order'            => 'DESC',
+			'fields'           => 'ids',
+			'no_found_rows'    => true,
+			'suppress_filters' => true,
+		)
+	);
+	foreach ( $ids as $post_id ) {
+		$url = get_permalink( (int) $post_id );
+		if ( $url ) {
+			$urls[] = $url;
+		}
+	}
+	foreach ( array_unique( $urls ) as $url ) {
+		batcache_clear_url( $url );
+	}
 }
 
 /**

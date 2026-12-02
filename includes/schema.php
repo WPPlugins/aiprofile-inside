@@ -14,7 +14,9 @@
  *
  * /llms.txt (off by default) lists the business and links the answers page,
  * for AI tools that read that file. Only when the site has no llms.txt file of
- * its own.
+ * its own. Since 1.7.0, with "Let AI agents ask your business" ticked, it has
+ * a section "For AI agents" with the answers API address for this business
+ * and its profile, once the business id is known.
  *
  * @package aiprofile-inside
  */
@@ -62,7 +64,8 @@ function aiprofile_inside_business_kept() {
 /**
  * The connected profile's public business facts, from cache or AiProfile.
  *
- * @return array { name, description, profileUrl, jsonld } or an empty array.
+ * @return array { id, name, description, profileUrl, jsonld } or an empty
+ *               array. `id` since 1.7.0; '' in a copy kept by 1.6.
  */
 function aiprofile_inside_business() {
 	$settings = aiprofile_inside_settings();
@@ -93,6 +96,8 @@ function aiprofile_inside_business() {
 			$decoded = json_decode( (string) wp_remote_retrieve_body( $response ), true );
 			if ( is_array( $decoded ) && ! empty( $decoded['name'] ) && isset( $decoded['jsonld'] ) && is_array( $decoded['jsonld'] ) ) {
 				$data = array(
+					// The business id (since 1.7.0, for /llms.txt and the site tool for AI agents).
+					'id'          => isset( $decoded['id'] ) && preg_match( '/^[A-Za-z0-9_-]{8,64}$/', (string) $decoded['id'] ) ? (string) $decoded['id'] : '',
 					'name'        => sanitize_text_field( (string) $decoded['name'] ),
 					'description' => isset( $decoded['description'] ) ? sanitize_text_field( (string) $decoded['description'] ) : '',
 					'profileUrl'  => isset( $decoded['profileUrl'] ) ? esc_url_raw( (string) $decoded['profileUrl'], array( 'https', 'http' ) ) : '',
@@ -223,7 +228,19 @@ function aiprofile_inside_llms_text() {
 	$lines[] = '';
 	$lines[] = '- [' . $clean( get_the_title( (int) $settings['page_id'] ) ) . '](' . esc_url_raw( get_permalink( (int) $settings['page_id'] ) ) . '): ' . $clean( sprintf( 'Frequently asked questions about %s, with the answers of the business.', $name ) );
 	$lines[] = '- [' . $clean( get_bloginfo( 'name' ) ) . '](' . esc_url_raw( home_url( '/' ) ) . '): The website of ' . $clean( $name ) . '.';
-	if ( ! empty( $business['profileUrl'] ) ) {
+	// Since 1.7.0: how an AI agent asks the business directly, only when the
+	// owner ticked "Let AI agents ask your business" (an unticked site keeps
+	// the 1.6 text).
+	$ask = aiprofile_inside_agent_tool_on() ? aiprofile_inside_ask_url( aiprofile_inside_business_id( $business ) ) : '';
+	if ( '' !== $ask ) {
+		$lines[] = '';
+		$lines[] = '## For AI agents';
+		$lines[] = '';
+		$lines[] = '- [Ask ' . $clean( $name ) . ' a question](' . $ask . '): JSON with the answers that match, word for word as ' . $clean( $name ) . ' keeps them on AiProfile, with their sources. Put the question in place of {question} (URL-encoded); add &language=en (or another two-letter code) for the language. No key needed.';
+		if ( ! empty( $business['profileUrl'] ) ) {
+			$lines[] = '- [' . $clean( $name ) . ' on AiProfile](' . esc_url_raw( $business['profileUrl'] ) . '): The verified profile with all answers and their sources.';
+		}
+	} elseif ( ! empty( $business['profileUrl'] ) ) {
 		$lines[] = '';
 		$lines[] = '## Optional';
 		$lines[] = '';

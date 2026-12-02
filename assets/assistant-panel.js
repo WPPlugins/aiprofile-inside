@@ -226,6 +226,7 @@
     "rate_limited",
     "conversation_limit",
     "business_limit",
+    "too_many_conversations",
     "lead_limit",
     "server_error"
   ];
@@ -313,6 +314,7 @@
       return "unavailable";
     }
     if (err.code === "conversation_limit" || err.code === "business_limit") return "limit_reached";
+    if (err.code === "too_many_conversations") return "too_many_conversations";
     if (err.status === 429) return "rate_limited";
     return "error";
   }
@@ -414,7 +416,10 @@
             }
           }
           const f = failureOf(err);
-          return { ok: false, reason: f === "limit_reached" ? "rate_limited" : f };
+          return {
+            ok: false,
+            reason: f === "limit_reached" || f === "too_many_conversations" ? "rate_limited" : f
+          };
         }
       },
       canLead: () => session !== null && turned,
@@ -434,6 +439,16 @@
   var UI_LANGS = ["nl", "en", "de", "fr", "es", "it"];
   function uiLang(lang) {
     return UI_LANGS.indexOf(lang) >= 0 ? lang : "en";
+  }
+  function frenchElides(name) {
+    const n = name.trim();
+    return /^[aeiouàâäéèêëîïôöùûüœæ]/i.test(n) || /^y(?![aeiouàâäéèêëîïôöùûüœæ])/i.test(n) || /^h(?:[oô]tel|[oô]pital|erbo|orlog|uil|abita|armoni|istoir|om[eé]o)/i.test(n);
+  }
+  function frenchOf(name) {
+    return frenchElides(name) ? `d'${name}` : `de ${name}`;
+  }
+  function frenchThat(name) {
+    return frenchElides(name) ? `qu'${name}` : `que ${name}`;
   }
   function launcher(pill, close) {
     return { pill, close, open: (n) => n ? `${pill} (${n})` : pill };
@@ -475,9 +490,11 @@
       retry: "Opnieuw proberen",
       errorGeneric: "Er ging iets mis. Probeer het zo nog eens.",
       errorTooMany: "Even te veel vragen tegelijk. Probeer het over een minuut opnieuw.",
+      errorTooManyConversations: "Je hebt net veel gesprekken gestart. Probeer het over een paar minuten opnieuw.",
       errorLimit: (n) => `Ik kan nu geen vragen meer beantwoorden. Je kunt je vraag wel doorgeven aan ${n}.`,
       errorClosed: (n) => `Ik kan nu geen vragen beantwoorden. Neem rechtstreeks contact op met ${n}.`,
       passOn: "Vraag doorgeven",
+      leadCta: "Ja, neem contact met me op",
       leadTitle: (n) => `Je vraag doorgeven aan ${n}`,
       leadQuestion: "Je vraag",
       leadName: "Je naam (mag leeg blijven)",
@@ -528,9 +545,11 @@
       retry: "Try again",
       errorGeneric: "Something went wrong. Please try again in a moment.",
       errorTooMany: "Too many questions at once. Please try again in a minute.",
+      errorTooManyConversations: "You've started a lot of conversations just now. Please try again in a few minutes.",
       errorLimit: (n) => `I can't answer more questions right now. You can still pass your question on to ${n}.`,
       errorClosed: (n) => `I can't answer questions right now. Please contact ${n} directly.`,
       passOn: "Pass my question on",
+      leadCta: "Yes, get in touch with me",
       leadTitle: (n) => `Pass your question on to ${n}`,
       leadQuestion: "Your question",
       leadName: "Your name (optional)",
@@ -581,9 +600,11 @@
       retry: "Erneut versuchen",
       errorGeneric: "Etwas ist schiefgelaufen. Bitte versuchen Sie es gleich noch einmal.",
       errorTooMany: "Gerade zu viele Fragen auf einmal. Bitte versuchen Sie es in einer Minute erneut.",
+      errorTooManyConversations: "Sie haben gerade viele Gespräche begonnen. Bitte versuchen Sie es in ein paar Minuten erneut.",
       errorLimit: (n) => `Ich kann gerade keine weiteren Fragen beantworten. Sie können Ihre Frage aber an ${n} weitergeben.`,
       errorClosed: (n) => `Ich kann gerade keine Fragen beantworten. Bitte wenden Sie sich direkt an ${n}.`,
       passOn: "Frage weitergeben",
+      leadCta: "Ja, bitte kontaktieren Sie mich",
       leadTitle: (n) => `Ihre Frage an ${n} weitergeben`,
       leadQuestion: "Ihre Frage",
       leadName: "Ihr Name (optional)",
@@ -616,7 +637,7 @@
     },
     fr: {
       businessFallback: "cette entreprise",
-      title: (n) => `Assistant IA de ${n}`,
+      title: (n) => `Assistant IA ${frenchOf(n)}`,
       close: "Fermer",
       noticeBefore: (n) => `Vous discutez avec un assistant IA, pas avec une personne. AiProfile traite vos messages pour ${n} afin de répondre à votre question. Plus d'informations dans les politiques de confidentialité : `,
       noticeBusinessLink: (n) => n,
@@ -634,9 +655,11 @@
       retry: "Réessayer",
       errorGeneric: "Un problème est survenu. Veuillez réessayer dans un instant.",
       errorTooMany: "Trop de questions à la fois. Veuillez réessayer dans une minute.",
+      errorTooManyConversations: "Vous avez démarré beaucoup de conversations à l'instant. Veuillez réessayer dans quelques minutes.",
       errorLimit: (n) => `Je ne peux plus répondre aux questions pour le moment. Vous pouvez toutefois transmettre votre question à ${n}.`,
       errorClosed: (n) => `Je ne peux pas répondre aux questions pour le moment. Veuillez contacter ${n} directement.`,
       passOn: "Transmettre ma question",
+      leadCta: "Oui, contactez-moi",
       leadTitle: (n) => `Transmettre votre question à ${n}`,
       leadQuestion: "Votre question",
       leadName: "Votre nom (facultatif)",
@@ -644,7 +667,7 @@
       leadEmail: "Adresse e-mail",
       leadContactHint: "Laissez un numéro de téléphone ou une adresse e-mail. L'un des deux suffit.",
       leadHealth: "Merci de ne pas partager d'informations médicales ici.",
-      leadConsent: (n) => `J'accepte que ${n} reçoive mes coordonnées et ma question pour me contacter. Ma question peut apparaître, sans mes coordonnées, avec sa réponse sur le profil public de ${n}. AiProfile s'en charge pour ${n}.`,
+      leadConsent: (n) => `J'accepte ${frenchThat(n)} reçoive mes coordonnées et ma question pour me contacter. Ma question peut apparaître, sans mes coordonnées, avec sa réponse sur le profil public ${frenchOf(n)}. AiProfile s'en charge pour ${n}.`,
       leadPrivacy: "Confidentialité",
       leadSubmit: (n) => `Envoyer à ${n}`,
       leadCancel: "Pas maintenant",
@@ -656,12 +679,12 @@
       errEmail: "Cette adresse e-mail semble incorrecte.",
       errName: "Indiquez un nom de 2 à 80 caractères, sans lien, ou laissez le champ vide.",
       errQuestion: "Écrivez votre question en 8 à 300 caractères, sans lien.",
-      errConsent: (n) => `Cochez la case pour que ${n} puisse recevoir vos coordonnées.`,
+      errConsent: (n) => `Cochez la case pour ${frenchThat(n)} puisse recevoir vos coordonnées.`,
       credit: "Propulsé par AiProfile",
       ownNoticeBefore: "Vous discutez avec un assistant IA, pas avec une personne. Nous utilisons vos messages pour répondre à votre question. Plus d'informations dans notre ",
       ownNoticeLink: "politique de confidentialité",
       ownNoticeAfter: ".",
-      ownLeadConsent: (n) => `J'accepte que ${n} utilise mes coordonnées et ma question pour me contacter.`,
+      ownLeadConsent: (n) => `J'accepte ${frenchThat(n)} utilise mes coordonnées et ma question pour me contacter.`,
       ownLeadPrivacy: "Politique de confidentialité",
       feedbackLabel: "Cette réponse vous a-t-elle aidé ?",
       feedbackUp: "Réponse utile",
@@ -687,9 +710,11 @@
       retry: "Reintentar",
       errorGeneric: "Algo salió mal. Vuelve a intentarlo en un momento.",
       errorTooMany: "Demasiadas preguntas a la vez. Vuelve a intentarlo en un minuto.",
+      errorTooManyConversations: "Acabas de iniciar muchas conversaciones. Vuelve a intentarlo en unos minutos.",
       errorLimit: (n) => `Ahora no puedo responder más preguntas. Aun así, puedes enviar tu pregunta a ${n}.`,
       errorClosed: (n) => `Ahora no puedo responder preguntas. Ponte en contacto directamente con ${n}.`,
       passOn: "Enviar mi pregunta",
+      leadCta: "Sí, que me contacten",
       leadTitle: (n) => `Envía tu pregunta a ${n}`,
       leadQuestion: "Tu pregunta",
       leadName: "Tu nombre (opcional)",
@@ -740,9 +765,11 @@
       retry: "Riprova",
       errorGeneric: "Qualcosa è andato storto. Riprova tra un momento.",
       errorTooMany: "Troppe domande insieme. Riprova tra un minuto.",
+      errorTooManyConversations: "Hai appena avviato molte conversazioni. Riprova tra qualche minuto.",
       errorLimit: (n) => `Al momento non posso rispondere ad altre domande. Puoi comunque inoltrare la tua domanda a ${n}.`,
       errorClosed: (n) => `Al momento non posso rispondere alle domande. Contatta direttamente ${n}.`,
       passOn: "Inoltra la mia domanda",
+      leadCta: "Sì, contattatemi",
       leadTitle: (n) => `Inoltra la tua domanda a ${n}`,
       leadQuestion: "La tua domanda",
       leadName: "Il tuo nome (facoltativo)",
@@ -856,6 +883,8 @@ a{color:var(--aip-primary,#2E5A8F);text-decoration:underline}
 .btn.ghost{background:transparent;color:var(--aip-ink,#1c1f24);border:1px solid var(--aip-line,#dfe3e8)}
 .btn[disabled],.btn[aria-disabled="true"]{opacity:.6;cursor:default}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.cta{align-self:flex-start;max-width:86%;text-align:left}
+.shell~.panel{animation:none}
 .composer{display:flex;align-items:flex-end;gap:8px;padding:10px 12px;border-top:1px solid var(--aip-line,#dfe3e8);background:var(--aip-surface,#fff)}
 textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-line,#dfe3e8);border-radius:10px;background:var(--aip-surface,#fff);color:var(--aip-ink,#1c1f24);font-size:16px;line-height:1.4;font-family:inherit}
 .composer textarea{flex:1;resize:none;max-height:120px}
@@ -909,6 +938,8 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
     let busy = false;
     let isOpen = false;
     let leadBox = null;
+    let cta = null;
+    let ctaQuestion = "";
     let leadQ = null;
     let leadTouched = false;
     let composerOn = false;
@@ -994,6 +1025,13 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
     function scrollDown() {
       body.scrollTop = body.scrollHeight;
     }
+    function reveal(el) {
+      const top = body.scrollTop + el.getBoundingClientRect().top - body.getBoundingClientRect().top - 8;
+      const target = Math.max(0, Math.min(top, body.scrollHeight - body.clientHeight));
+      const still = typeof matchMedia == "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (typeof body.scrollTo == "function") body.scrollTo({ top: target, behavior: still ? "auto" : "smooth" });
+      else body.scrollTop = target;
+    }
     function addVisitor(text) {
       log.appendChild(
         h("div", { class: "msg visitor" }, [h("span", { class: "sr" }, [t.you + ": "]), text])
@@ -1001,8 +1039,7 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
       scrollDown();
     }
     function addAssistant(text, rate) {
-      log.appendChild(h("div", { class: "msg assistant" }, [h("span", { class: "sr" }, [t.assistant + ": "]), text, rate]));
-      scrollDown();
+      return log.appendChild(h("div", { class: "msg assistant" }, [h("span", { class: "sr" }, [t.assistant + ": "]), text, rate]));
     }
     function thumbs(token, messageId) {
       const row = h("div", { class: "fb", role: "group", "aria-label": t.feedbackLabel });
@@ -1065,13 +1102,13 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
       return box;
     }
     let typing = null;
-    function setTyping(on) {
+    function setTyping(on, label = t.thinking) {
       if (on && !typing) {
         typing = h("div", { class: "typing" }, [
           h("i"),
           h("i"),
           h("i"),
-          h("span", { class: "sr" }, [t.thinking])
+          h("span", { class: "sr" }, [label])
         ]);
         body.insertBefore(typing, chips);
         scrollDown();
@@ -1098,13 +1135,17 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
       if (a && panel.contains(a) && a.getClientRects().length > 0) return;
       (session && !chatEnded ? input : closeBtn).focus();
     }
-    function failed(reason, offerLead) {
+    function failed(reason, offerLead2) {
       if (reason === "unavailable") {
         o.onUnavailable();
         return;
       }
       if (reason === "rate_limited") {
         addSystem(t.errorTooMany);
+        return;
+      }
+      if (reason === "too_many_conversations") {
+        addSystem(t.errorTooManyConversations);
         return;
       }
       if (reason === "limit_reached") {
@@ -1120,23 +1161,23 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
       }
       addSystem(
         t.errorGeneric,
-        offerLead && conv.canLead() ? { label: t.passOn, run: () => showLead(lastAsked, true) } : void 0
+        offerLead2 && conv.canLead() ? { label: t.passOn, run: () => showLead(lastAsked, true) } : void 0
       );
     }
     async function start() {
       if (session || starting) return;
       starting = true;
-      const wait = addSystem(t.connecting);
+      setTyping(true, t.connecting);
       const res = await conv.start();
       starting = false;
-      if (wait.parentNode) wait.parentNode.removeChild(wait);
+      setTyping(false);
       if (!res.ok) {
         if (res.reason === "unavailable" || res.reason === "limit_reached")
           return failed(res.reason, false);
-        addSystem(res.reason === "rate_limited" ? t.errorTooMany : t.errorGeneric, {
-          label: t.retry,
-          run: () => void start()
-        });
+        addSystem(
+          res.reason === "rate_limited" ? t.errorTooMany : res.reason === "too_many_conversations" ? t.errorTooManyConversations : t.errorGeneric,
+          { label: t.retry, run: () => void start() }
+        );
         return;
       }
       session = res.session;
@@ -1144,7 +1185,10 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
       drawNames();
       if (session.theme)
         applyTheme(o.host, cleanTheme(session.theme, cfg.theme));
-      if (session.greeting) addAssistant(session.greeting);
+      if (session.greeting) {
+        addAssistant(session.greeting);
+        scrollDown();
+      }
       drawChips(session.suggestions || []);
       setComposer(true);
       if (isOpen) input.focus();
@@ -1172,14 +1216,16 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
       addVisitor(text);
       setTyping(true);
       const res = await conv.send(text);
+      const follow = body.scrollHeight - body.scrollTop - body.clientHeight < 48;
       setTyping(false);
       busy = false;
       if (res.ok) {
         const reply = res.reply;
         const token = conv.token();
-        addAssistant(String(reply.text || ""), reply.kind === "answer" && reply.messageId && token ? thumbs(token, reply.messageId) : null);
+        const answer = addAssistant(String(reply.text || ""), reply.kind === "answer" && reply.messageId && token ? thumbs(token, reply.messageId) : null);
         setComposer(true);
-        if (reply.offerLead === true) showLead(reply.leadQuestion || text, false);
+        if (reply.offerLead === true) offerLead(reply.leadQuestion || text);
+        if (follow) reveal(answer);
       } else {
         if (res.reason !== "limit_reached") setComposer(true);
         failed(res.reason, true);
@@ -1196,6 +1242,25 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
         void ask(input.value);
       }
     });
+    function offerLead(question) {
+      if (leadBox) return showLead(question, false);
+      ctaQuestion = question;
+      if (!cta) {
+        const b = h("button", { type: "button", class: "btn cta" }, [t.leadCta]);
+        b.addEventListener("click", () => {
+          dropCta();
+          const token = conv.token();
+          if (token) sendEvent(cfg.api, cfg.firstParty, { event: "lead_cta_click", session: token });
+          showLead(ctaQuestion, true);
+        });
+        cta = b;
+      }
+      log.appendChild(cta);
+    }
+    function dropCta() {
+      if (cta && cta.parentNode) cta.parentNode.removeChild(cta);
+      cta = null;
+    }
     function closeLead() {
       if (leadBox && leadBox.parentNode) leadBox.parentNode.removeChild(leadBox);
       leadBox = null;
@@ -1346,9 +1411,10 @@ textarea,input{width:100%;margin:0;padding:9px 11px;border:1px solid var(--aip-l
       });
       leadBox = form;
       leadQ = q;
+      dropCta();
       leadSlot.appendChild(form);
-      scrollDown();
-      if (focus) q.focus();
+      if (focus) q.focus({ preventScroll: true });
+      reveal(form);
     }
     function focusables() {
       const all = panel.querySelectorAll(FOCUSABLE);

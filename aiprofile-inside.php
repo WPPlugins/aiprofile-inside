@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       AiProfile Inside
  * Description:       Shows your AiProfile questions and answers as a block on your own page, in the style of your theme. Connect your AiProfile once (the plugin finds it by your site's address, or you paste your link); the plugin makes the page and links to it from your footer.
- * Version:           1.6.0
+ * Version:           1.7.0
  * Requires at least: 6.5
  * Requires PHP:      7.4
  * Author:            AiProfile
@@ -131,7 +131,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'AIPROFILE_INSIDE_VERSION', '1.6.0' );
+define( 'AIPROFILE_INSIDE_VERSION', '1.7.0' );
 define( 'AIPROFILE_INSIDE_FILE', __FILE__ );
 
 /** How long a fetched fragment is served before we ask again. */
@@ -196,6 +196,7 @@ function aiprofile_inside_option( $name ) {
 		'assistant_privacy_url' => '', // '' means WordPress's own privacy page.
 		'assistant_credit'      => false, // "Powered by AiProfile" under the chat (wordpress.org guideline 10: opt-in).
 		'assistant_contacts'    => null, // Contact buttons next to the chat (includes/contacts.php, 1.6.0); null until first saved.
+		'agent_tool'            => false, // Let AI agents ask the business through a site tool (includes/agent-tool.php, 1.7.0).
 	);
 	$s = aiprofile_inside_settings();
 	return array_key_exists( $name, $s ) ? $s[ $name ] : ( isset( $defaults[ $name ] ) ? $defaults[ $name ] : null );
@@ -1092,6 +1093,7 @@ require_once __DIR__ . '/includes/layout.php';
 require_once __DIR__ . '/includes/visits.php';
 require_once __DIR__ . '/includes/assistant.php';
 require_once __DIR__ . '/includes/contacts.php';
+require_once __DIR__ . '/includes/agent-tool.php';
 
 // Only in the ZIP for direct installs, not in the WordPress.org build.
 if ( is_readable( __DIR__ . '/includes/languages.php' ) ) {

@@ -680,6 +680,7 @@ function aiprofile_inside_assistant_snapshot() {
 		'privacy'  => (string) aiprofile_inside_option( 'assistant_privacy_url' ),
 		'credit'   => (bool) aiprofile_inside_option( 'assistant_credit' ),
 		'contacts' => aiprofile_inside_contacts_public(),
+		'agent'    => aiprofile_inside_agent_tool_on(),
 	);
 }
 
@@ -793,6 +794,13 @@ function aiprofile_inside_assistant_config( $ticket ) {
 	if ( ! empty( $contacts ) ) {
 		$config['contacts']    = $contacts;
 		$config['contactsUrl'] = add_query_arg( 'ver', AIPROFILE_INSIDE_VERSION, plugins_url( 'assets/assistant-contacts.js', AIPROFILE_INSIDE_FILE ) );
+	}
+	// Since 1.7.0: the site tool for AI agents (includes/agent-tool.php), only
+	// when the owner switched it on. The widget loads it only in a browser
+	// that offers site tools; without the key the config is that of 1.6.
+	$agent = aiprofile_inside_agent_tool_url();
+	if ( '' !== $agent ) {
+		$config['agentUrl'] = $agent;
 	}
 	return $config;
 }
